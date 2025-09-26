@@ -76,3 +76,8 @@ run/bin/intermediate/main.obj
 .vs/obj2shellcode/v17/.wsuo
 payload/pch.cpp
 payload/pch.h
+obj-shellcode/.vs/obj-shellcode/FileContentIndex/7ce40678-cb06-41c5-b66c-a230141c13a7.vsidx
+obj-shellcode/.vs/obj-shellcode/FileContentIndex/312af2c5-eee0-4728-ac93-6f81092d0d44.vsidx
+obj-shellcode/.vs/obj-shellcode/FileContentIndex/b7525a3b-3649-44e3-9474-a79f3ab7d5c7.vsidx
+obj-shellcode/.vs/obj-shellcode/v17/ipch/AutoPCH/45467b70c0a4a510/SHELLCODE32.ipch
+obj-shellcode/.vs/obj-shellcode/v17/ipch/AutoPCH/5f915e007312c14a/LIB.ipch

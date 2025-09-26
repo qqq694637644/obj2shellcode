@@ -23,7 +23,7 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="call-extern-demo.cpp">
+    <ClCompile Include="ShellCode32.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
   </ItemGroup>
