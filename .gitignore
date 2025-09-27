@@ -81,3 +81,29 @@ obj-shellcode/.vs/obj-shellcode/FileContentIndex/312af2c5-eee0-4728-ac93-6f81092
 obj-shellcode/.vs/obj-shellcode/FileContentIndex/b7525a3b-3649-44e3-9474-a79f3ab7d5c7.vsidx
 obj-shellcode/.vs/obj-shellcode/v17/ipch/AutoPCH/45467b70c0a4a510/SHELLCODE32.ipch
 obj-shellcode/.vs/obj-shellcode/v17/ipch/AutoPCH/5f915e007312c14a/LIB.ipch
+obj-shellcode/.vs/obj-shellcode/FileContentIndex/51545f0f-6eb6-45cc-99de-9b1abf0e4d71.vsidx
+obj-shellcode/.vs/obj-shellcode/v17/ipch/AutoPCH/bdea2cac889a24c4/PAYLOAD.ipch
+FINAL_IMPLEMENTATION_SUMMARY.md
+pe_analysis_final.py
+pe_fix.py
+QQPYDict - 副本.exe
+QQPYDict.exe
+README_ANALYSIS.md
+README.md
+test_350_lines.py
+test.py
+.vscode/launch.json
+__pycache__/pe_fix.cpython-312.pyc
+obj-shellcode/.vs/obj-shellcode/FileContentIndex/b4aa0eba-9b04-43c6-b29a-d6fa82de2c17.vsidx
+obj-shellcode/.vs/obj-shellcode/FileContentIndex/e5480623-dbd7-4b8b-a0fa-cac08e107ab2.vsidx
+obj-shellcode/.vs/obj-shellcode/v17/ipch/AutoPCH/f64734a3c0a9b6d6/PAYLOAD.ipch
+payload/ShellCode32.cpp
+study_pe/使用说明.txt
+study_pe/option.ini
+study_pe/PE_Study.exe
+study_pe/plugins/advanced_scan.dll
+study_pe/plugins/GenOEP.dll
+study_pe/plugins/ImpREC.dll
+study_pe/plugins/Krypto ANALyzer_2.9.dll
+study_pe/plugins/UserDB.TXT
+study_pe/plugins/ZDRx.dll
