@@ -1,0 +1,21 @@
+{
+    "name": "QQPYDict.exe",
+    "path": "C:\\Users\\Administrator\\Desktop\\Patch\\x86\\0B97 - QQPYDict - 0.8mb\\QQPYDict.exe",
+    "size": "0.76 MB",
+    "type": "\u5f85\u6d4b\u8bd5",
+    "md5": "0b2e00429b2a6e481555313714d5c92a",
+    "text_ImageBase": "0x401000",
+    "data": [
+        {
+            "offset": {
+                "Dec": 22848,
+                "Raw": "0x5940",
+                "VA": "0x406540"
+            },
+            "off_size": {
+                "Dex": 1376,
+                "hex": "0x560"
+            }
+        }
+    ]
+}

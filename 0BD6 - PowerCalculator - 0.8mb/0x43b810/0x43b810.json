@@ -1,0 +1,21 @@
+{
+    "name": "PowerCalculator.exe",
+    "path": "C:\\Users\\Administrator\\Desktop\\Patch\\x86\\0BD6 - PowerCalculator - 0.8mb\\PowerCalculator.exe",
+    "size": "0.83 MB",
+    "type": "\u5f85\u6d4b\u8bd5",
+    "md5": "47758e6c0d34dcfa02d50d0a7b0ee0d6",
+    "text_ImageBase": "0x401000",
+    "data": [
+        {
+            "offset": {
+                "Dec": 240656,
+                "Raw": "0x3ac10",
+                "VA": "0x43b810"
+            },
+            "off_size": {
+                "Dex": 1843,
+                "hex": "0x733"
+            }
+        }
+    ]
+}
