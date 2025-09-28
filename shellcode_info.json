@@ -1,0 +1,28 @@
+{
+    "exports": {
+        "Kernel32_CloseHandle": 213,
+        "Kernel32_GetCurrentThread": 221,
+        "Kernel32_VirtualAlloc": 209,
+        "Kernel32_WaitForSingleObject": 217,
+        "ShellCodeOEP": 0,
+        "Ws2_32_Closesocket": 245,
+        "Ws2_32_Connect": 233,
+        "Ws2_32_Htons": 253,
+        "Ws2_32_InetAddr": 237,
+        "Ws2_32_Recv": 241,
+        "Ws2_32_Socket": 229,
+        "Ws2_32_WSACleanup": 249,
+        "Ws2_32_WSAStartup": 225
+    },
+    "relocations": [
+        20,
+        32,
+        51,
+        84,
+        96,
+        106,
+        127,
+        148,
+        175
+    ]
+}

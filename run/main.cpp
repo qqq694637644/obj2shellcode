@@ -52,8 +52,10 @@ int main() {
     typedef DWORD(*RUNSHELLCODE)(
         );
 
+        reinterpret_cast<RUNSHELLCODE>(reinterpret_cast<char*>(shell_address) +
+            shellcode::rva::fix)();
     reinterpret_cast<RUNSHELLCODE>(reinterpret_cast<char*>(shell_address) +
-        shellcode::rva::ShellcodeEntry)();
+        shellcode::rva::ShellcodeFunctionCallExternExample)();
 
     //reinterpret_cast<LPTHREAD_START_ROUTINE>(reinterpret_cast<char *>(shell_address) +
     //                                         shellcode::rva::ShellCodeEntryPoint2)((void *)0x9999999);
