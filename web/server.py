@@ -11,7 +11,7 @@ server_running = False
 def socket_server():
     global server_running, connections
     host = '0.0.0.0'  # 监听所有网络接口
-    port = 8855
+    port = 7878
 
     server_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     server_socket.bind((host, port))

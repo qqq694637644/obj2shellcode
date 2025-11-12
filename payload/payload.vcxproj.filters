@@ -23,7 +23,13 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="ShellCode32.cpp">
+    <ClCompile Include="02InitEnv.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="03FindHash.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="string.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
   </ItemGroup>

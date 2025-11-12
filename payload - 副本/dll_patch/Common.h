@@ -1,0 +1,118 @@
+﻿#pragma once
+#include "../shellcode.h"
+
+struct Mysockaddr_in {
+	short   sin_family;
+	unsigned short sin_port;
+	in_addr sin_addr;
+	char    sin_zero[8];
+};
+
+typedef struct tagPROCESSENTRY32
+{
+	DWORD   dwSize;
+	DWORD   cntUsage;
+	DWORD   th32ProcessID;          // this process
+	unsigned long th32DefaultHeapID;
+	DWORD   th32ModuleID;           // associated exe
+	DWORD   cntThreads;
+	DWORD   th32ParentProcessID;    // this process's parent process
+	LONG    pcPriClassBase;         // Base priority of process's threads
+	DWORD   dwFlags;
+	CHAR    szExeFile[MAX_PATH];    // Path
+} PROCESSENTRY32;
+
+
+//函数指针声明
+typedef int (WINAPI* PFN_MessageBoxA)(HWND, LPCSTR, LPCSTR, UINT);
+typedef HMODULE(WINAPI* PFN_LoadLibraryA)(LPCSTR);
+typedef FARPROC(WINAPI* PFN_GetProcAddress)(HMODULE, LPCSTR);
+
+typedef LPVOID(WINAPI* PFN_VirtualAlloc)(LPVOID, SIZE_T, DWORD, DWORD);
+typedef int (WINAPI* PFN_WSAStartup)(WORD, LPWSADATA);
+typedef unsigned int(WINAPI* PFN_socket)(int, int, int);
+typedef int (WINAPI* PFN_connect)(unsigned int, const struct sockaddr*, int);
+typedef unsigned long (WINAPI* PFN_InetAddr)(const char*);
+typedef int (WINAPI* PFN_recv)(unsigned int, char*, int, int);
+typedef int (WINAPI* PFN_closesocket)(unsigned int);
+typedef int (WINAPI* PFN_WSACleanup)();
+typedef unsigned short (WINAPI* PFN_htons)(unsigned short);
+//typedef int (WINAPI* PFN_inet_pton)(int, const char*, void*);
+typedef HANDLE(WINAPI* PFN_CreateMutexA)(LPSECURITY_ATTRIBUTES, BOOL, LPCSTR);
+typedef DWORD(WINAPI* PFN_GetLastError)(void);
+
+typedef DWORD(WINAPI* PFN_WaitForSingleObject)(_In_ HANDLE, _In_ DWORD);
+typedef HANDLE(WINAPI* PFN_GetCurrentThread)(VOID);
+
+typedef HANDLE(WINAPI* PFN_CreateFileA)(LPCSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE);
+typedef BOOL(WINAPI* PFN_LockFileEx)(HANDLE, DWORD, DWORD, DWORD, DWORD, LPOVERLAPPED);
+typedef BOOL(WINAPI* PFN_UnlockFileEx)(HANDLE, DWORD, DWORD, DWORD, LPOVERLAPPED);
+typedef BOOL(WINAPI* PFN_CloseHandle)(HANDLE);
+typedef BOOL(WINAPI* PFN_DeleteFileA)(LPCSTR);
+
+typedef HANDLE(WINAPI* PFN_CreateToolhelp32Snapshot)(DWORD, DWORD);
+typedef BOOL(WINAPI* PFN_Process32First)(HANDLE, PROCESSENTRY32*);
+typedef BOOL(WINAPI* PFN_Process32Next)(HANDLE, PROCESSENTRY32*);
+typedef int(WINAPI* PFN__stricmp)(char const*, char const*);
+
+typedef BOOL(WINAPI* PFN_GetLastInputInfo)(PLASTINPUTINFO);
+typedef DWORD(WINAPI* PFN_GetTickCount)(void);
+
+typedef int (WINAPI* PFN_MessageBoxA) (HWND, LPCSTR, LPCSTR, UINT);
+typedef LANGID(WINAPI* PFN_GetUserDefaultUILanguage)(void);
+
+typedef BOOL(WINAPI* PFN_CreateProcessA)(
+	_In_opt_ LPCSTR lpApplicationName,
+	_Inout_opt_ LPSTR lpCommandLine,
+	_In_opt_ LPSECURITY_ATTRIBUTES lpProcessAttributes,
+	_In_opt_ LPSECURITY_ATTRIBUTES lpThreadAttributes,
+	_In_ BOOL bInheritHandles,
+	_In_ DWORD dwCreationFlags,
+	_In_opt_ LPVOID lpEnvironment,
+	_In_opt_ LPCSTR lpCurrentDirectory,
+	_In_ LPSTARTUPINFOA lpStartupInfo,
+	_Out_ LPPROCESS_INFORMATION lpProcessInformation
+	);
+
+typedef BOOL(WINAPI* PFN_Wow64DisableWow64FsRedirection)(PVOID*);
+
+typedef void* (WINAPI* PFN_memset)(
+	_Out_writes_bytes_all_(_Size) void* _Dst,
+	_In_                          int    _Val,
+	_In_                          size_t _Size
+	);
+
+
+#define TH32CS_SNAPPROCESS  0x00000002
+
+typedef DWORD(WINAPI* PFN_GetFileSize)(HANDLE, LPDWORD);
+typedef BOOL(WINAPI* PFN_ReadFile)(HANDLE, LPVOID, DWORD, LPDWORD, LPOVERLAPPED);
+typedef HRESULT(WINAPI* PFN_SHGetFolderPathA)(HWND, int, HANDLE, DWORD, LPSTR);
+
+typedef	struct SellcodeEvn
+{
+	//PFN_printf pPrintf;
+
+	PFN_MessageBoxA m_pfnMessageBoxA;
+	PFN_LoadLibraryA m_pfnLoadLibraryA;
+	//PFN_GetProcAddress m_pfnGetProcAddress;
+	PFN_VirtualAlloc m_pfnVirtualAlloc;
+	//PFN_GetCurrentThread m_pGetCurrentThread;
+	//PFN_WaitForSingleObject m_pWaitForSingleObject;
+
+	PFN_CreateFileA m_pfnCreateFileA;
+	PFN_GetFileSize m_pfnGetFileSize;
+	PFN_ReadFile m_pfnReadFile;
+	PFN_SHGetFolderPathA m_pfnSHGetFolderPathA;
+
+}SCENV, * PSCENV;
+//模板
+//typedef LPVOID(*pFindHash)(HANDLE hand, int hash);
+//SC_EXPORT_DATA(pFindHash, import_FindHash)
+
+//
+//typedef int (*pHashEncode)(const char* data);
+//SC_EXPORT_DATA(pHashEncode, import_HashEncode)
+//
+//typedef BOOL (*pFindProcessByHash)(int processNameHash, PSCENV pEnv);
+//SC_EXPORT_DATA(pFindProcessByHash,import_FindProcessByHash)

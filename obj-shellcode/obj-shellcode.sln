@@ -5,14 +5,16 @@ VisualStudioVersion = 17.12.35707.178
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "obj-shellcode", "obj-shellcode.vcxproj", "{B8A15FCD-D5EA-4DE7-8B55-CBD4CBC81F8E}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "payload", "..\payload\payload.vcxproj", "{06A9CD95-127D-46DC-9A5E-E7966716D356}"
-EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "run", "..\run\run.vcxproj", "{C951E5DF-E51E-4A53-A896-35BA0B18BE67}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "payload", "..\payload - 副本\payload.vcxproj", "{06A9CD95-127D-46DC-9A5E-E7966716D356}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
 		Debug|x86 = Debug|x86
+		ollvm|x64 = ollvm|x64
+		ollvm|x86 = ollvm|x86
 		Release|x64 = Release|x64
 		Release|x86 = Release|x86
 		大小优化|x64 = 大小优化|x64
@@ -23,6 +25,10 @@ Global
 		{B8A15FCD-D5EA-4DE7-8B55-CBD4CBC81F8E}.Debug|x64.Build.0 = Debug|x64
 		{B8A15FCD-D5EA-4DE7-8B55-CBD4CBC81F8E}.Debug|x86.ActiveCfg = Debug|Win32
 		{B8A15FCD-D5EA-4DE7-8B55-CBD4CBC81F8E}.Debug|x86.Build.0 = Debug|Win32
+		{B8A15FCD-D5EA-4DE7-8B55-CBD4CBC81F8E}.ollvm|x64.ActiveCfg = ollvm|x64
+		{B8A15FCD-D5EA-4DE7-8B55-CBD4CBC81F8E}.ollvm|x64.Build.0 = ollvm|x64
+		{B8A15FCD-D5EA-4DE7-8B55-CBD4CBC81F8E}.ollvm|x86.ActiveCfg = ollvm|Win32
+		{B8A15FCD-D5EA-4DE7-8B55-CBD4CBC81F8E}.ollvm|x86.Build.0 = ollvm|Win32
 		{B8A15FCD-D5EA-4DE7-8B55-CBD4CBC81F8E}.Release|x64.ActiveCfg = Release|x64
 		{B8A15FCD-D5EA-4DE7-8B55-CBD4CBC81F8E}.Release|x64.Build.0 = Release|x64
 		{B8A15FCD-D5EA-4DE7-8B55-CBD4CBC81F8E}.Release|x86.ActiveCfg = Release|Win32
@@ -31,22 +37,14 @@ Global
 		{B8A15FCD-D5EA-4DE7-8B55-CBD4CBC81F8E}.大小优化|x64.Build.0 = Release|x64
 		{B8A15FCD-D5EA-4DE7-8B55-CBD4CBC81F8E}.大小优化|x86.ActiveCfg = Release|Win32
 		{B8A15FCD-D5EA-4DE7-8B55-CBD4CBC81F8E}.大小优化|x86.Build.0 = Release|Win32
-		{06A9CD95-127D-46DC-9A5E-E7966716D356}.Debug|x64.ActiveCfg = Debug|x64
-		{06A9CD95-127D-46DC-9A5E-E7966716D356}.Debug|x64.Build.0 = Debug|x64
-		{06A9CD95-127D-46DC-9A5E-E7966716D356}.Debug|x86.ActiveCfg = Debug|Win32
-		{06A9CD95-127D-46DC-9A5E-E7966716D356}.Debug|x86.Build.0 = Debug|Win32
-		{06A9CD95-127D-46DC-9A5E-E7966716D356}.Release|x64.ActiveCfg = Release|x64
-		{06A9CD95-127D-46DC-9A5E-E7966716D356}.Release|x64.Build.0 = Release|x64
-		{06A9CD95-127D-46DC-9A5E-E7966716D356}.Release|x86.ActiveCfg = Release|Win32
-		{06A9CD95-127D-46DC-9A5E-E7966716D356}.Release|x86.Build.0 = Release|Win32
-		{06A9CD95-127D-46DC-9A5E-E7966716D356}.大小优化|x64.ActiveCfg = 大小优化|x64
-		{06A9CD95-127D-46DC-9A5E-E7966716D356}.大小优化|x64.Build.0 = 大小优化|x64
-		{06A9CD95-127D-46DC-9A5E-E7966716D356}.大小优化|x86.ActiveCfg = 大小优化|Win32
-		{06A9CD95-127D-46DC-9A5E-E7966716D356}.大小优化|x86.Build.0 = 大小优化|Win32
 		{C951E5DF-E51E-4A53-A896-35BA0B18BE67}.Debug|x64.ActiveCfg = Debug|x64
 		{C951E5DF-E51E-4A53-A896-35BA0B18BE67}.Debug|x64.Build.0 = Debug|x64
 		{C951E5DF-E51E-4A53-A896-35BA0B18BE67}.Debug|x86.ActiveCfg = Debug|Win32
 		{C951E5DF-E51E-4A53-A896-35BA0B18BE67}.Debug|x86.Build.0 = Debug|Win32
+		{C951E5DF-E51E-4A53-A896-35BA0B18BE67}.ollvm|x64.ActiveCfg = ollvm|x64
+		{C951E5DF-E51E-4A53-A896-35BA0B18BE67}.ollvm|x64.Build.0 = ollvm|x64
+		{C951E5DF-E51E-4A53-A896-35BA0B18BE67}.ollvm|x86.ActiveCfg = ollvm|Win32
+		{C951E5DF-E51E-4A53-A896-35BA0B18BE67}.ollvm|x86.Build.0 = ollvm|Win32
 		{C951E5DF-E51E-4A53-A896-35BA0B18BE67}.Release|x64.ActiveCfg = Release|x64
 		{C951E5DF-E51E-4A53-A896-35BA0B18BE67}.Release|x64.Build.0 = Release|x64
 		{C951E5DF-E51E-4A53-A896-35BA0B18BE67}.Release|x86.ActiveCfg = Release|Win32
@@ -55,6 +53,22 @@ Global
 		{C951E5DF-E51E-4A53-A896-35BA0B18BE67}.大小优化|x64.Build.0 = Release|x64
 		{C951E5DF-E51E-4A53-A896-35BA0B18BE67}.大小优化|x86.ActiveCfg = Release|Win32
 		{C951E5DF-E51E-4A53-A896-35BA0B18BE67}.大小优化|x86.Build.0 = Release|Win32
+		{06A9CD95-127D-46DC-9A5E-E7966716D356}.Debug|x64.ActiveCfg = Debug|x64
+		{06A9CD95-127D-46DC-9A5E-E7966716D356}.Debug|x64.Build.0 = Debug|x64
+		{06A9CD95-127D-46DC-9A5E-E7966716D356}.Debug|x86.ActiveCfg = Debug|Win32
+		{06A9CD95-127D-46DC-9A5E-E7966716D356}.Debug|x86.Build.0 = Debug|Win32
+		{06A9CD95-127D-46DC-9A5E-E7966716D356}.ollvm|x64.ActiveCfg = ollvm|x64
+		{06A9CD95-127D-46DC-9A5E-E7966716D356}.ollvm|x64.Build.0 = ollvm|x64
+		{06A9CD95-127D-46DC-9A5E-E7966716D356}.ollvm|x86.ActiveCfg = ollvm|Win32
+		{06A9CD95-127D-46DC-9A5E-E7966716D356}.ollvm|x86.Build.0 = ollvm|Win32
+		{06A9CD95-127D-46DC-9A5E-E7966716D356}.Release|x64.ActiveCfg = Release|x64
+		{06A9CD95-127D-46DC-9A5E-E7966716D356}.Release|x64.Build.0 = Release|x64
+		{06A9CD95-127D-46DC-9A5E-E7966716D356}.Release|x86.ActiveCfg = Release|Win32
+		{06A9CD95-127D-46DC-9A5E-E7966716D356}.Release|x86.Build.0 = Release|Win32
+		{06A9CD95-127D-46DC-9A5E-E7966716D356}.大小优化|x64.ActiveCfg = 大小优化|x64
+		{06A9CD95-127D-46DC-9A5E-E7966716D356}.大小优化|x64.Build.0 = 大小优化|x64
+		{06A9CD95-127D-46DC-9A5E-E7966716D356}.大小优化|x86.ActiveCfg = 大小优化|Win32
+		{06A9CD95-127D-46DC-9A5E-E7966716D356}.大小优化|x86.Build.0 = 大小优化|Win32
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

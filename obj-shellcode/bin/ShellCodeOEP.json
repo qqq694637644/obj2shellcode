@@ -1,9 +1,0 @@
-{
-    "exports": {
-        "ShellCodeOEP": 0,
-        "m_pfn_InitEnv": 182
-    },
-    "relocations": [
-        18
-    ]
-}

