@@ -160,63 +160,88 @@ int main()
         recursive_lookup_relocations(libs, exp_tuple, section_mapped, sym_mapped, code_bytes, data_bytes, relocs_to_fix);
 
     // --- 排序结束 ---
+ // --- 步骤 2: 后处理 - 修补所有延迟的重定位 ---
+	const uint32_t final_code_size = code_bytes.size();
 
+	// Lambda 表达式，用于根据符号的相对偏移和所在区域计算最终绝对地址
+	auto get_final_address = [&](const std::string& name) -> uint32_t {
+		if (sym_mapped.find(name) == sym_mapped.end()) {
+			ERO("Internal error: Symbol '%s' not found during relocation fixup.", name.c_str());
+			throw std::runtime_error("Unresolved symbol in post-processing");
+		}
+		const auto& [offset, is_code] = sym_mapped.at(name);
+		// 如果是数据，其最终地址是 代码区总大小 + 它在数据区的偏移
+		return is_code ? offset : final_code_size + offset;
+		};
 
-    // --- 步骤 2: 后处理 - 修补所有延迟的重定位 ---
-    const uint32_t final_code_size = code_bytes.size();
+	for (const auto& reloc : relocs_to_fix) {
+		uint32_t target_addr = get_final_address(reloc.target_sym_name);
 
-    // Lambda 表达式，用于根据符号的相对偏移和所在区域计算最终绝对地址
-    auto get_final_address = [&](const std::string& name) -> uint32_t {
-        if (sym_mapped.find(name) == sym_mapped.end()) {
-            ERO("Internal error: Symbol '%s' not found during relocation fixup.", name.c_str());
-            throw std::runtime_error("Unresolved symbol in post-processing");
-        }
-        const auto& [offset, is_code] = sym_mapped.at(name);
-        return is_code ? offset : final_code_size + offset;
-        };
+		// 根据重定位项所在的节，选择正确的 vector
+		std::vector<uint8_t>& target_vec = reloc.is_code_section ? code_bytes : data_bytes;
 
-    for (const auto& reloc : relocs_to_fix) {
-        uint32_t target_addr = get_final_address(reloc.target_sym_name);
+		// 计算需要打补丁的内存地址指针
+		uint8_t* patch_ptr = target_vec.data() + reloc.patch_offset_in_vec;
 
-        std::vector<uint8_t>& target_vec = reloc.is_code_section ? code_bytes : data_bytes;
-        int* patch_location = reinterpret_cast<int*>(target_vec.data() + reloc.patch_offset_in_vec);
-
-        uint32_t location_final_addr = reloc.is_code_section ? reloc.location_base_in_vec : final_code_size + reloc.location_base_in_vec;
+		// 计算进行相对寻址计算的基地址的最终绝对地址
+		uint32_t location_final_addr = reloc.is_code_section ? reloc.location_base_in_vec : final_code_size + reloc.location_base_in_vec;
 
 #ifdef _WIN64
-        // 64位重定位逻辑
-        if (reloc.type == IMAGE_REL_AMD64_REL32) {
-            *patch_location = static_cast<int>(target_addr - (location_final_addr + 4));
-        }
-        else if (reloc.type == IMAGE_REL_AMD64_REL32_1) {
-            *patch_location = static_cast<int>(target_addr - (location_final_addr + 4 + 1));
-        }
-        else if (reloc.type == IMAGE_REL_AMD64_REL32_2) {
-            *patch_location = static_cast<int>(target_addr - (location_final_addr + 4 + 2));
-        }
-        else if (reloc.type == IMAGE_REL_AMD64_REL32_3) {
-            *patch_location = static_cast<int>(target_addr - (location_final_addr + 4 + 3));
-        }
-        else if (reloc.type == IMAGE_REL_AMD64_REL32_4) {
-            *patch_location = static_cast<int>(target_addr - (location_final_addr + 4 + 4));
-        }
-        else if (reloc.type == IMAGE_REL_AMD64_REL32_5) {
-            *patch_location = static_cast<int>(target_addr - (location_final_addr + 4 + 5));
-        }
-#else
-        // 32位重定位逻辑
-        if (reloc.type == IMAGE_REL_I386_REL32) {
-            *patch_location = static_cast<int>(target_addr - (location_final_addr + 4));
-        }
-        else if (reloc.type == IMAGE_REL_I386_DIR32) {
-            *patch_location = target_addr;
-            // 对于绝对地址重定位，记录其在最终 shellcode 中的位置
-            uint32_t final_patch_offset = reloc.is_code_section ? reloc.patch_offset_in_vec : final_code_size + reloc.patch_offset_in_vec;
-            dir_offset.push_back(final_patch_offset);
-        }
-#endif
-    }
+		// ======================= 64-BIT RELOCATIONS (FINAL FIX) =======================
+		// 读取指令中已经存在的原始偏移（这通常是成员偏移）
+		int32_t original_offset = *reinterpret_cast<int32_t*>(patch_ptr);
+		int32_t relative_offset = 0;
 
+		switch (reloc.type) {
+		case IMAGE_REL_AMD64_REL32:
+			relative_offset = static_cast<int32_t>(target_addr - (location_final_addr + 4));
+			*reinterpret_cast<int32_t*>(patch_ptr) = relative_offset + original_offset;
+			break;
+		case IMAGE_REL_AMD64_REL32_1:
+			relative_offset = static_cast<int32_t>(target_addr - (location_final_addr + 5));
+			*reinterpret_cast<int32_t*>(patch_ptr) = relative_offset + original_offset;
+			break;
+		case IMAGE_REL_AMD64_REL32_2:
+			relative_offset = static_cast<int32_t>(target_addr - (location_final_addr + 6));
+			*reinterpret_cast<int32_t*>(patch_ptr) = relative_offset + original_offset;
+			break;
+		case IMAGE_REL_AMD64_REL32_3:
+			relative_offset = static_cast<int32_t>(target_addr - (location_final_addr + 7));
+			*reinterpret_cast<int32_t*>(patch_ptr) = relative_offset + original_offset;
+			break;
+		case IMAGE_REL_AMD64_REL32_4:
+			relative_offset = static_cast<int32_t>(target_addr - (location_final_addr + 8));
+			*reinterpret_cast<int32_t*>(patch_ptr) = relative_offset + original_offset;
+			break;
+		case IMAGE_REL_AMD64_REL32_5:
+			relative_offset = static_cast<int32_t>(target_addr - (location_final_addr + 9));
+			*reinterpret_cast<int32_t*>(patch_ptr) = relative_offset + original_offset;
+			break;
+
+			// 绝对地址重定位（以防万一）
+		case IMAGE_REL_AMD64_ADDR64:
+			*reinterpret_cast<uint64_t*>(patch_ptr) += target_addr;
+			break;
+		case IMAGE_REL_AMD64_ADDR32:
+			*reinterpret_cast<uint32_t*>(patch_ptr) += target_addr;
+			break;
+		}
+#else
+		// ======================= 32-BIT RELOCATIONS (FINAL FIX) =======================
+		if (reloc.type == IMAGE_REL_I386_REL32) {
+			// 相对地址，通常用于 call/jmp，原始偏移为0，+= 和 = 效果一样
+			*reinterpret_cast<int32_t*>(patch_ptr) += static_cast<int32_t>(target_addr - (location_final_addr + 4));
+		}
+		else if (reloc.type == IMAGE_REL_I386_DIR32) {
+			// 绝对地址，用于数据访问，必须用 +=
+			*reinterpret_cast<uint32_t*>(patch_ptr) += target_addr;
+
+			// 对于绝对地址重定位，记录其在最终 shellcode 中的位置
+			uint32_t final_patch_offset = reloc.is_code_section ? reloc.patch_offset_in_vec : final_code_size + reloc.patch_offset_in_vec;
+			dir_offset.push_back(final_patch_offset);
+		}
+#endif
+	}
     // --- 步骤 3: 合并与输出 ---
     // 创建一个包含最终地址的 map 用于输出和生成 hpp
     std::unordered_map<std::string, int> final_sym_mapped;
