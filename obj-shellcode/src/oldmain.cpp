@@ -310,6 +310,7 @@ void recursive_lookup_relocations(std::vector<lib>& libs,
                 }
             }
 
+
             if (!canResolve) {
                 ERO("Unresolved symbols \"%s\" ", pSymName);
                 throw std::exception("Unresolved symbols");
