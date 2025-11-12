@@ -217,19 +217,18 @@ void recursive_lookup_relocations(std::vector<lib>& libs,
                             (5 + sym_mapped[pSymName] + reloca.VirtualAddress + sizeof(uint32_t)));
 
 				}
-
-
-				else if (reloca.Type == IMAGE_REL_AMD64_ADDR64) {
-					// 这是对一个完整的64位地址进行重定位
-					// 正确操作：将符号的最终地址与指令中已有的值（偏移）相加
-					*reinterpret_cast<uint64_t*>(patch_address) += sym_mapped[reloc_name];
-				}
-				// BUG FIX: 添加对32位绝对地址重定位的支持 (用于优化)
-				else if (reloca.Type == IMAGE_REL_AMD64_ADDR32) {
-					// 这是对一个32位地址进行重定位
-					// 正确操作：将符号的最终地址与指令中已有的值（偏移）相加
-					*reinterpret_cast<uint32_t*>(patch_address) += sym_mapped[reloc_name];
-				}
+				//修复
+    //            else if (reloca.Type == IMAGE_REL_AMD64_ADDR64) {
+				//	// 这是对一个完整的64位地址进行重定位
+				//	// 正确操作：将符号的最终地址与指令中已有的值（偏移）相加
+				//	*reinterpret_cast<uint64_t*>(patch_address) += sym_mapped[reloc_name];
+				//}
+				//// BUG FIX: 添加对32位绝对地址重定位的支持 (用于优化)
+				//else if (reloca.Type == IMAGE_REL_AMD64_ADDR32) {
+				//	// 这是对一个32位地址进行重定位
+				//	// 正确操作：将符号的最终地址与指令中已有的值（偏移）相加
+				//	*reinterpret_cast<uint32_t*>(patch_address) += sym_mapped[reloc_name];
+				//}
 #else
                 if (reloca.Type == IMAGE_REL_I386_REL32)
                 {
