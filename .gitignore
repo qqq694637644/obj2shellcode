@@ -123,7 +123,6 @@ obj-shellcode/.vs/obj-shellcode/v17/ipch/AutoPCH/7d943c62c4292258/SHELLCODE32数
 obj-shellcode/.vs/obj-shellcode/v17/ipch/AutoPCH/885199b5aa89bd8f/OLDMAIN.ipch
 obj-shellcode/.vs/obj-shellcode/v17/ipch/AutoPCH/9b8a16b853013c81/OLDMAIN.ipch
 obj-shellcode/bin/intermediate/oldmain.obj
-obj-shellcode/src/oldmain.cpp
 lordPE/_LordPE_fix.EXE
 lordPE/16Edit.DLL
 lordPE/欧普软件园.url
@@ -797,3 +796,4 @@ web/server.py
 老板断网/InitEnv.json
 老板断网/ShellCodeOEP.bin
 老板断网/ShellCodeOEP.json
+obj-shellcode/.vs/obj-shellcode/FileContentIndex/0bd310c0-b8b6-40f9-84c3-5e5d7894e327.vsidx
