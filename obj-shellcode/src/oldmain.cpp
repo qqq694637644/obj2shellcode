@@ -117,206 +117,174 @@ int main()
     return 0;
 }
 
-
 void recursive_lookup_relocations(std::vector<lib>& libs,
-    std::tuple<PIMAGE_SYMBOL, obj*> sym,
-    std::unordered_map<PIMAGE_SECTION_HEADER, section_mapped_info>& section_mapped,
-    std::unordered_map<std::string, int>& sym_mapped,
-    std::vector<uint8_t>& shellcodebytes,
-    std::vector<uint32_t>& dir_offset
+	std::tuple<PIMAGE_SYMBOL, obj*> sym,
+	std::unordered_map<PIMAGE_SECTION_HEADER, section_mapped_info>& section_mapped,
+	std::unordered_map<std::string, int>& sym_mapped,
+	std::vector<uint8_t>& shellcodebytes,
+	std::vector<uint32_t>& dir_offset
 ) {
 
-    // 获取符号名称
-    const char* pSymName = std::get<obj*>(sym)->getSymbolNameByImageSymble(*std::get<PIMAGE_SYMBOL>(sym));
+	// 获取符号名称
+	const char* pSymName = std::get<obj*>(sym)->getSymbolNameByImageSymble(*std::get<PIMAGE_SYMBOL>(sym));
 
-    if (sym_mapped.find(pSymName) != sym_mapped.end()) return;
+	if (sym_mapped.find(pSymName) != sym_mapped.end()) return;
 
-    // 符号表示节或者存在于节中
-    if (std::get<PIMAGE_SYMBOL>(sym)->SectionNumber > IMAGE_SYM_UNDEFINED)
-    {
-        auto ss = std::get<obj*>(sym)->sections();
-        IMAGE_SECTION_HEADER& section = ss[static_cast<size_t>(std::get<PIMAGE_SYMBOL>(sym)->SectionNumber) - 1];
+	if (std::get<PIMAGE_SYMBOL>(sym)->SectionNumber > IMAGE_SYM_UNDEFINED)
+	{
+		auto ss = std::get<obj*>(sym)->sections();
+		IMAGE_SECTION_HEADER& section = ss[static_cast<size_t>(std::get<PIMAGE_SYMBOL>(sym)->SectionNumber) - 1];
 
-        // 此符号表示节名
-        if (std::get<PIMAGE_SYMBOL>(sym)->Value == 0)
-        {
-            // 复制节到shellcode
-            if (section_mapped.find(&section) == section_mapped.end())
-            {
-                size_t oldSize = shellcodebytes.size();
-                shellcodebytes.resize(oldSize + section.SizeOfRawData, 0x00);
-                sym_mapped[pSymName] = oldSize;
+		if (std::get<PIMAGE_SYMBOL>(sym)->Value == 0)
+		{
+			if (section_mapped.find(&section) == section_mapped.end())
+			{
+				size_t oldSize = shellcodebytes.size();
+				size_t alignedOldSize = (oldSize + 15) & ~15;
+				shellcodebytes.resize(alignedOldSize + section.SizeOfRawData, 0x00);
+				sym_mapped[pSymName] = alignedOldSize;
 
-                memcpy(shellcodebytes.data() + oldSize,
-                    static_cast<size_t>(section.PointerToRawData) + std::get<obj*>(sym)->getBuffer(),
-                    section.SizeOfRawData);
+				memcpy(shellcodebytes.data() + alignedOldSize,
+					static_cast<size_t>(section.PointerToRawData) + std::get<obj*>(sym)->getBuffer(),
+					section.SizeOfRawData);
 
-                if (section.Characteristics & IMAGE_SCN_CNT_UNINITIALIZED_DATA)
-                    memset(shellcodebytes.data() + oldSize, 0x00, section.SizeOfRawData);
+				if (section.Characteristics & IMAGE_SCN_CNT_UNINITIALIZED_DATA)
+					memset(shellcodebytes.data() + alignedOldSize, 0x00, section.SizeOfRawData);
 
-                section_mapped_info smi{};
-                smi.maped_va = oldSize;
-                smi.maped_size = section.SizeOfRawData;
-                section_mapped[&section] = smi;
-                //INF("符号:\"%s\" Va:0x%x/Size:0x%x ", pSymName, oldSize, section.SizeOfRawData);
-            }
-            // 节已经存在
-            else
-                sym_mapped[pSymName] = section_mapped[&section].maped_va;
+				section_mapped_info smi{};
+				smi.maped_va = alignedOldSize;
+				smi.maped_size = section.SizeOfRawData;
+				section_mapped[&section] = smi;
+			}
+			else
+				sym_mapped[pSymName] = section_mapped[&section].maped_va;
 
-            // 对节进行重定位
-            // 遍历重定位表
-            for (auto& reloca : std::get<obj*>(sym)->relocations(&section))
-            {
-                // 获取需要重定位符号
-                auto& reloc_symbol = std::get<obj*>(sym)->symbols()[reloca.SymbolTableIndex];
-                std::string reloc_name = std::get<obj*>(sym)->getSymbolNameByImageSymble(reloc_symbol);
+			for (auto& reloca : std::get<obj*>(sym)->relocations(&section))
+			{
+				auto& reloc_symbol = std::get<obj*>(sym)->symbols()[reloca.SymbolTableIndex];
+				std::string reloc_name = std::get<obj*>(sym)->getSymbolNameByImageSymble(reloc_symbol);
 
-                // 递归对重定位符号所在节进行重定位
-                recursive_lookup_relocations(libs, { &reloc_symbol, std::get<obj*>(sym) }, section_mapped, sym_mapped, shellcodebytes, dir_offset);
+				recursive_lookup_relocations(libs, { &reloc_symbol, std::get<obj*>(sym) }, section_mapped, sym_mapped, shellcodebytes, dir_offset);
 
-                // INF("\t\t\t重定位符号:\"%s\" Va:0x%x", reloc_name.c_str(), sym_mapped[reloc_name]);
-                uint8_t* patch_address = shellcodebytes.data() + sym_mapped[pSymName] + reloca.VirtualAddress;
+				uint8_t* patch_address = shellcodebytes.data() + sym_mapped[pSymName] + reloca.VirtualAddress;
+
 #ifdef _WIN64
-                INF("reloc symbol name：%s, reloc type：%d", reloc_name.c_str(), reloca.Type);
+				// ======================= 64-BIT RELOCATIONS (FINAL FIX) =======================
+				int32_t relative_offset = 0;
+				// 读取指令中已经存在的原始偏移（这通常是成员偏移）
+				int32_t original_offset = *reinterpret_cast<int32_t*>(patch_address);
 
-                if (reloca.Type == IMAGE_REL_AMD64_REL32) {
-                    *reinterpret_cast<int*>(static_cast<size_t>(reloca.VirtualAddress) + shellcodebytes.data() +
-                        sym_mapped[pSymName]) =
-                        static_cast<int>(sym_mapped[reloc_name] -
-                            (sym_mapped[pSymName] + reloca.VirtualAddress + sizeof(uint32_t)));
-                }
-                else if (reloca.Type == IMAGE_REL_AMD64_REL32_1) {
-                    *reinterpret_cast<int*>(static_cast<size_t>(reloca.VirtualAddress) + shellcodebytes.data() +
-                        sym_mapped[pSymName]) =
-                        static_cast<int>(sym_mapped[reloc_name] -
-                            (1 + sym_mapped[pSymName] + reloca.VirtualAddress + sizeof(uint32_t)));
-                }
-                else if (reloca.Type == IMAGE_REL_AMD64_REL32_2) {
-                    *reinterpret_cast<int*>(static_cast<size_t>(reloca.VirtualAddress) + shellcodebytes.data() +
-                        sym_mapped[pSymName]) =
-                        static_cast<int>(sym_mapped[reloc_name] -
-                            (2 + sym_mapped[pSymName] + reloca.VirtualAddress + sizeof(uint32_t)));
-                }
-                else if (reloca.Type == IMAGE_REL_AMD64_REL32_3) {
-                    *reinterpret_cast<int*>(static_cast<size_t>(reloca.VirtualAddress) + shellcodebytes.data() +
-                        sym_mapped[pSymName]) =
-                        static_cast<int>(sym_mapped[reloc_name] -
-                            (3 + sym_mapped[pSymName] + reloca.VirtualAddress + sizeof(uint32_t)));
-                }
-                else if (reloca.Type == IMAGE_REL_AMD64_REL32_4) {
-                    *reinterpret_cast<int*>(static_cast<size_t>(reloca.VirtualAddress) + shellcodebytes.data() +
-                        sym_mapped[pSymName]) =
-                        static_cast<int>(sym_mapped[reloc_name] -
-                            (4 + sym_mapped[pSymName] + reloca.VirtualAddress + sizeof(uint32_t)));
-                }
-                else if (reloca.Type == IMAGE_REL_AMD64_REL32_5) {
-                    *reinterpret_cast<int*>(static_cast<size_t>(reloca.VirtualAddress) + shellcodebytes.data() +
-                        sym_mapped[pSymName]) =
-                        static_cast<int>(sym_mapped[reloc_name] -
-                            (5 + sym_mapped[pSymName] + reloca.VirtualAddress + sizeof(uint32_t)));
+				switch (reloca.Type) {
+				case IMAGE_REL_AMD64_REL32:
+					relative_offset = static_cast<int32_t>(sym_mapped[reloc_name] - (sym_mapped[pSymName] + reloca.VirtualAddress + 4));
+					*reinterpret_cast<int32_t*>(patch_address) = relative_offset + original_offset;
+					break;
+				case IMAGE_REL_AMD64_REL32_1:
+					relative_offset = static_cast<int32_t>(sym_mapped[reloc_name] - (sym_mapped[pSymName] + reloca.VirtualAddress + 5));
+					*reinterpret_cast<int32_t*>(patch_address) = relative_offset + original_offset;
+					break;
+				case IMAGE_REL_AMD64_REL32_2:
+					relative_offset = static_cast<int32_t>(sym_mapped[reloc_name] - (sym_mapped[pSymName] + reloca.VirtualAddress + 6));
+					*reinterpret_cast<int32_t*>(patch_address) = relative_offset + original_offset;
+					break;
+				case IMAGE_REL_AMD64_REL32_3:
+					relative_offset = static_cast<int32_t>(sym_mapped[reloc_name] - (sym_mapped[pSymName] + reloca.VirtualAddress + 7));
+					*reinterpret_cast<int32_t*>(patch_address) = relative_offset + original_offset;
+					break;
+				case IMAGE_REL_AMD64_REL32_4:
+					relative_offset = static_cast<int32_t>(sym_mapped[reloc_name] - (sym_mapped[pSymName] + reloca.VirtualAddress + 8));
+					*reinterpret_cast<int32_t*>(patch_address) = relative_offset + original_offset;
+					break;
+				case IMAGE_REL_AMD64_REL32_5:
+					relative_offset = static_cast<int32_t>(sym_mapped[reloc_name] - (sym_mapped[pSymName] + reloca.VirtualAddress + 9));
+					*reinterpret_cast<int32_t*>(patch_address) = relative_offset + original_offset;
+					break;
 
+					// 绝对地址重定位（以防万一）
+				case IMAGE_REL_AMD64_ADDR64:
+					*reinterpret_cast<uint64_t*>(patch_address) += sym_mapped[reloc_name];
+					break;
+				case IMAGE_REL_AMD64_ADDR32:
+					*reinterpret_cast<uint32_t*>(patch_address) += sym_mapped[reloc_name];
+					break;
 				}
-				//修复
-    //            else if (reloca.Type == IMAGE_REL_AMD64_ADDR64) {
-				//	// 这是对一个完整的64位地址进行重定位
-				//	// 正确操作：将符号的最终地址与指令中已有的值（偏移）相加
-				//	*reinterpret_cast<uint64_t*>(patch_address) += sym_mapped[reloc_name];
-				//}
-				//// BUG FIX: 添加对32位绝对地址重定位的支持 (用于优化)
-				//else if (reloca.Type == IMAGE_REL_AMD64_ADDR32) {
-				//	// 这是对一个32位地址进行重定位
-				//	// 正确操作：将符号的最终地址与指令中已有的值（偏移）相加
-				//	*reinterpret_cast<uint32_t*>(patch_address) += sym_mapped[reloc_name];
-				//}
 #else
-                if (reloca.Type == IMAGE_REL_I386_REL32)
-                {
-                    *reinterpret_cast<int*>(static_cast<size_t>(reloca.VirtualAddress) + shellcodebytes.data() +
-                        sym_mapped[pSymName]) = static_cast<int>(sym_mapped[reloc_name] -
-                            (sym_mapped[pSymName] + reloca.VirtualAddress + sizeof(uint32_t)));;
-                }
+				// ======================= 32-BIT RELOCATIONS (FINAL FIX) =======================
+				if (reloca.Type == IMAGE_REL_I386_REL32)
+				{
+					// 相对地址，通常用于 call/jmp，原始偏移为0，+= 和 = 效果一样
+					*reinterpret_cast<int32_t*>(patch_address) += static_cast<int32_t>(sym_mapped[reloc_name] -
+						(sym_mapped[pSymName] + reloca.VirtualAddress + 4));
+				}
+				else if (reloca.Type == IMAGE_REL_I386_DIR32)
+				{
+					// 绝对地址，用于数据访问，必须用 +=
+					*reinterpret_cast<uint32_t*>(patch_address) += sym_mapped[reloc_name];
+					uint32_t place = (uint32_t)(reloca.VirtualAddress + sym_mapped[pSymName]);
+					dir_offset.push_back(place);
+				}
+#endif
+			}
+		}
+		else {
+			if (section_mapped.find(&section) != section_mapped.end()) {
+				auto section_maped_va = section_mapped[&section].maped_va;
+				auto _sym_va = std::get<PIMAGE_SYMBOL>(sym)->Value;
+				sym_mapped[pSymName] = section_maped_va + _sym_va;
+			}
+			else {
+				auto oldSize = shellcodebytes.size();
+				size_t alignedOldSize = (oldSize + 15) & ~15;
+				shellcodebytes.resize(alignedOldSize + section.SizeOfRawData, 0x00);
 
-                else if (reloca.Type == IMAGE_REL_I386_DIR32)
-                {
-                    *reinterpret_cast<int*>(static_cast<size_t>(reloca.VirtualAddress) + shellcodebytes.data() +
-                        sym_mapped[pSymName]) = sym_mapped[reloc_name];
+				memcpy(shellcodebytes.data() + alignedOldSize,
+					static_cast<size_t>(section.PointerToRawData) + std::get<obj*>(sym)->getBuffer(),
+					section.SizeOfRawData);
+				if (section.Characteristics & IMAGE_SCN_CNT_UNINITIALIZED_DATA) {
+					memset(shellcodebytes.data() + alignedOldSize, 0x00, section.SizeOfRawData);
+				}
+				section_mapped_info smi{};
+				smi.maped_va = alignedOldSize;
+				smi.maped_size = section.SizeOfRawData;
+				section_mapped[&section] = smi;
 
-                    uint32_t place = (uint32_t)(reloca.VirtualAddress + sym_mapped[pSymName]);
-                    dir_offset.push_back(place);
-                }
+				recursive_lookup_relocations(libs, { std::get<PIMAGE_SYMBOL>(sym), std::get<obj*>(sym) },
+					section_mapped, sym_mapped, shellcodebytes, dir_offset);
+			}
+		}
+	}
+	else {
+		if (std::get<PIMAGE_SYMBOL>(sym)->StorageClass == IMAGE_SYM_CLASS_EXTERNAL &&
+			std::get<PIMAGE_SYMBOL>(sym)->Value > 0) {
+			if (sym_mapped.find(pSymName) == sym_mapped.end()) {
+				auto oldSize = shellcodebytes.size();
+				size_t alignedOldSize = (oldSize + 15) & ~15;
+				shellcodebytes.resize(alignedOldSize + std::get<PIMAGE_SYMBOL>(sym)->Value, 0x00);
+				sym_mapped[pSymName] = alignedOldSize;
+			}
+		}
+		else {
+			bool canResolve = false;
+			for (auto& lib : libs) {
+				for (auto& obj : lib.objs()) {
+					obj.walkSymbols([&](IMAGE_SYMBOL& Sym) {
+						if (strcmp(pSymName, obj.getSymbolNameByImageSymble(Sym)) == 0) {
+							if (Sym.SectionNumber > IMAGE_SYM_UNDEFINED ||
+								(Sym.StorageClass == IMAGE_SYM_CLASS_EXTERNAL && Sym.Value > 0)) {
+								canResolve = true;
+								recursive_lookup_relocations(libs, { &Sym, &obj }, section_mapped, sym_mapped, shellcodebytes, dir_offset);
+							}
+						}
+						});
+				}
+			}
 
-#endif // _WIN64
-            }
-        }
-
-        // 此符号不表示节名，符号存在于节内
-        else {
-            // 通过value获取节内符号偏移
-            if (section_mapped.find(&section) != section_mapped.end()) {
-                auto section_maped_va = section_mapped[&section].maped_va;
-                auto _sym_va = std::get<PIMAGE_SYMBOL>(sym)->Value;
-                sym_mapped[pSymName] = section_maped_va + _sym_va;
-                //IMP("静态数据\"%s\" Va:0x%x", pSymName, sym_mapped[pSymName]);
-            }
-            // 拷贝节到shellcode，但是还无法判断符号在节内偏移
-            else {
-                auto oldSize = shellcodebytes.size();
-                shellcodebytes.resize(oldSize + section.SizeOfRawData, 0x00);
-
-                memcpy(shellcodebytes.data() + oldSize,
-                    static_cast<size_t>(section.PointerToRawData) + std::get<obj*>(sym)->getBuffer(),
-                    section.SizeOfRawData);
-                if (section.Characteristics & IMAGE_SCN_CNT_UNINITIALIZED_DATA) {
-                    memset(shellcodebytes.data() + oldSize, 0x00, section.SizeOfRawData);
-                }
-                section_mapped_info smi{};
-                smi.maped_va = oldSize;
-                smi.maped_size = section.SizeOfRawData;
-                section_mapped[&section] = smi;
-
-                recursive_lookup_relocations(libs, { std::get<PIMAGE_SYMBOL>(sym), std::get<obj*>(sym) },
-                    section_mapped, sym_mapped, shellcodebytes, dir_offset);
-            }
-        }
-
-    }
-    // 符号来自于外部引用
-    else {
-        if (std::get<PIMAGE_SYMBOL>(sym)->StorageClass == IMAGE_SYM_CLASS_EXTERNAL &&
-            std::get<PIMAGE_SYMBOL>(sym)->Value > 0) {
-            if (sym_mapped.find(pSymName) == sym_mapped.end()) {
-                auto oldSize = shellcodebytes.size();
-                shellcodebytes.resize(oldSize + std::get<PIMAGE_SYMBOL>(sym)->Value, 0x00);
-                sym_mapped[pSymName] = oldSize;
-                //IMP("External:\"%s\" Va:0x%x/Size:0x%x", pSymName, oldSize, std::get<PIMAGE_SYMBOL>(sym)->Value);
-            }
-        }
-        else {
-
-            //跨obj调用
-            bool canResolve = false;
-            for (auto& lib : libs) {
-                for (auto& obj : lib.objs()) {
-                    obj.walkSymbols([&](IMAGE_SYMBOL& Sym) {
-                        if (strcmp(pSymName, obj.getSymbolNameByImageSymble(Sym)) == 0) {
-                            if (Sym.SectionNumber > IMAGE_SYM_UNDEFINED ||
-                                (Sym.StorageClass == IMAGE_SYM_CLASS_EXTERNAL && Sym.Value > 0)) {
-                                canResolve = true;
-                                recursive_lookup_relocations(libs, { &Sym, &obj }, section_mapped, sym_mapped, shellcodebytes, dir_offset);
-                            }
-                        }
-                        });
-                }
-            }
-
-
-            if (!canResolve) {
-                ERO("Unresolved symbols \"%s\" ", pSymName);
-                throw std::exception("Unresolved symbols");
-            }
-        }
-    }
+			if (!canResolve) {
+				ERO("Unresolved symbols \"%s\" ", pSymName);
+				throw std::exception("Unresolved symbols");
+			}
+		}
+	}
 }
 
 void print_shellcode_hpp_file(std::string                                                    resource_name,
