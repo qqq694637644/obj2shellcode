@@ -13,6 +13,7 @@ using namespace weaponslib2;
 constexpr char out_bin_name[] = { "shellcode-payload.bin" };
 constexpr char out_hpp_name[] = { "payload" };
 
+//#define 重定位加在末尾
 // 修改: section_mapped_info 结构体增加 is_code 字段
 // 用于标识节被映射到了代码区还是数据区
 struct section_mapped_info {
@@ -47,7 +48,6 @@ void print_shellcode_hpp_file(std::string                                       
     std::vector<uint8_t>& shellcodebytes,
     std::unordered_map<std::string, std::tuple<PIMAGE_SYMBOL, weaponslib2::obj*>>& export_syms);
 
-//#define 重定位加在末尾
 
 int main()
 {
@@ -257,7 +257,6 @@ int main()
     combined.insert(combined.end(), code_bytes.begin(), code_bytes.end());
     combined.insert(combined.end(), data_bytes.begin(), data_bytes.end());
 
-#ifndef _WIN64
     // 32位模式下的 JSON 输出逻辑
     json output_json;
     json exports_obj = json::object();
@@ -286,19 +285,49 @@ int main()
         output_json["relocations"] = json::array();
     }
 
+#ifndef _WIN64
 #ifdef 重定位加在末尾
 
+	// ========================================================================
+	// 严格按照 fix() 逻辑构建数组结构
+	// 最终结构: [Header Magic] [Code + Data] [Padding] [Tail Magic] [Count] [Offsets]
+	// ========================================================================
 
-    //合并出一个bin文件写在末尾,用于重定位
-	std::vector<uint32_t> magic;
-	magic.push_back(0xDEADC0DE);
-	dir_offset.insert(dir_offset.begin() + 1, dir_offset.size() - 1);
-	auto a_magic = tcb::span<uint8_t>((uint8_t*)magic.data(), magic.size() * sizeof(uint32_t));
-	auto a_dir_offset = tcb::span<uint8_t>((uint8_t*)dir_offset.data(), dir_offset.size() * sizeof(uint32_t));
-	combined.insert(combined.end(), a_dir_offset.begin(), a_dir_offset.end());
+	// 1. 在最前面插入头部 Magic (0xDEADC0DE)
+	// fix() 向后扫描找到它作为 base，然后 base + 0x4 就是后面的 Code 开始的位置
+	std::vector<uint32_t> header_magic;
+	header_magic.push_back(0xDEADC0DE);
+
+	auto a_header = tcb::span<uint8_t>((uint8_t*)header_magic.data(), sizeof(uint32_t));
+	combined.insert(combined.begin(), a_header.begin(), a_header.end());
+
+	// 2. 字节对齐
+	// 确保 Code+Data 结束后，尾部的 Magic 也是 4 字节对齐的，防止读取 Count 出错
+	while (combined.size() % 4 != 0) {
+		combined.push_back(0x90); // 填充 NOP 或 0x00
+	}
+
+	// 3. 处理尾部重定位表
+	// dir_offset 初始状态: [Magic, Off1, Off2, ...]
+	// fix() 读取逻辑: 找到 Magic 后，读取 *(Magic+4) 作为 Count
+	// 目标状态: [Magic, Count, Off1, Off2, ...]
+
+	if (!dir_offset.empty()) {
+		// 计算重定位项个数 (总大小 - 1个Magic)
+		uint32_t reloc_count = (uint32_t)(dir_offset.size() - 1);
+
+		// 在 Magic (index 0) 后面插入 Count
+		dir_offset.insert(dir_offset.begin() + 1, reloc_count);
+	}
+
+	// 4. 将尾部表追加到 combined 末尾
+	auto a_tail = tcb::span<uint8_t>((uint8_t*)dir_offset.data(), dir_offset.size() * sizeof(uint32_t));
+	combined.insert(combined.end(), a_tail.begin(), a_tail.end());
+
+	INF("Payload generated: [Magic] [Shellcode] [Magic] [Count] [Offsets]");
 
 #endif // 重定位加在末尾
-
+#endif
     try {
         std::ofstream json_file("shellcode_info.json");
         if (json_file.is_open()) {
@@ -312,7 +341,6 @@ int main()
     catch (const std::exception& e) {
         ERO("An error occurred while writing JSON file: %s", e.what());
     }
-#endif
 
     IMP("----------");
     for (auto& exp : export_syms)
@@ -324,6 +352,7 @@ int main()
     INF("[ size ] for %X", combined.size());
     SUC("shellcode generator success!");
 
+    system("pause");
     return 0;
 }
 

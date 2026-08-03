@@ -21,9 +21,15 @@
     <ClInclude Include="xorstr.hpp">
       <Filter>头文件</Filter>
     </ClInclude>
+    <ClInclude Include="lazy_importer.hpp">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Common.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="call-extern-demo.cpp">
+    <ClCompile Include="测试32位单文件上线\01ShellCodeOEP.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
   </ItemGroup>

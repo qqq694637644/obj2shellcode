@@ -1,3 +1,5 @@
+﻿#define LAZY_IMPORTER_RESOLVE_FORWARDED_EXPORTS 
+
 /*
  * Copyright 2018-2022 Justas Masiulis
  *

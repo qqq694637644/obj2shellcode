@@ -1,9 +1,9 @@
 ﻿// payload.cpp : 定义静态库的函数。
 //
 #include "shellcode.h"
-#include "xorstr.hpp"
-#include "lazy_importer.hpp"
-#include "string.cpp"
+//#include "xorstr.hpp"
+//#include "lazy_importer.hpp"
+//#include "string.cpp"
 //#include <array>
 //#include <string>
 //#include <vector>
@@ -69,7 +69,7 @@ __declspec(naked) uint8_t* getEip()
     }
 }
 
-SC_EXPORT DWORD fix(LPVOID lpParameter)
+SC_EXPORT DWORD fix()
 {
     uint8_t* eax = getEip();
 
@@ -124,8 +124,6 @@ SC_EXPORT DWORD fix(LPVOID lpParameter)
 
     return 0;
 }
-
-
 #endif // 
 
 //extern void ShellcodeFunctionCallExternExample(void);
@@ -151,11 +149,11 @@ void printStatic()
 }
 
 /* shallcode 入口示例 */
-SC_EXPORT DWORD ShellcodeFunctionEntryPointExample(LPVOID lpParameter)
+SC_EXPORT DWORD ShellcodeFunctionEntryPointExample()
 {
-
+    fix();
     // 调试输出
-    DbgPrint("Thread lpParameter %d", lpParameter);
+    //DbgPrint("Thread lpParameter %d", lpParameter);
 
     // 使用 sprintf 、 字符串 、 以及编译器常量 
     /*
@@ -164,7 +162,7 @@ SC_EXPORT DWORD ShellcodeFunctionEntryPointExample(LPVOID lpParameter)
     */
     CHAR buf[512];
     SecureZeroMemory(buf, sizeof(buf));
-    LI_FN(sprintf)(buf, "Hello The thread parameter is 0x%p and The function name is %s", lpParameter, __FUNCTION__);
+    //LI_FN(sprintf)(buf, "Hello The thread parameter is 0x%p and The function name is %s", lpParameter, __FUNCTION__);
 
     //使用系统 API
     LI_FN(MessageBoxA)(HWND(0), buf,"Display from shellcode", MB_OK | MB_TOPMOST);

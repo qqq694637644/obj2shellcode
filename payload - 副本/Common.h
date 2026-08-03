@@ -109,7 +109,7 @@ typedef	struct SellcodeEvn
 //模板
 //typedef LPVOID(*pFindHash)(HANDLE hand, int hash);
 //SC_EXPORT_DATA(pFindHash, import_FindHash)
-
+//
 //
 //typedef int (*pHashEncode)(const char* data);
 //SC_EXPORT_DATA(pHashEncode, import_HashEncode)
