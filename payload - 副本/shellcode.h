@@ -55,7 +55,7 @@ void __Msg(const char* format, Args... args) {
 //		(buf, format, args...);
 //	LI_FN(MessageBoxW)(HWND(0), buf, LPWSTR(0), UINT(0));
 //}
-//#define myDEBUG
+#define myDEBUG
 #ifdef myDEBUG
 #define DbgPrint(format, ...) __DbgPrint("[ payload ]" format "\t --line: %05d \n", __VA_ARGS__, __LINE__)
 #define MsgPrint(format, ...) __Msg("[ payload ]" format "\t --line: %05d \n", __VA_ARGS__, __LINE__)

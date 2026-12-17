@@ -27,9 +27,17 @@
     <ClInclude Include="Common.h">
       <Filter>头文件</Filter>
     </ClInclude>
+    <ClInclude Include="64位端口加载\shellcode64.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="测试32位单文件上线\01ShellCodeOEP.cpp">
+    <MASM Include="64位端口加载\GetModule.asm">
+      <Filter>源文件</Filter>
+    </MASM>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="64位端口加载\shellcode64.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
   </ItemGroup>

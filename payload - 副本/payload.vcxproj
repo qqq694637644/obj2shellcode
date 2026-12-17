@@ -404,13 +404,17 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="64位端口加载\shellcode64.h" />
     <ClInclude Include="Common.h" />
     <ClInclude Include="lazy_importer.hpp" />
     <ClInclude Include="shellcode.h" />
     <ClInclude Include="xorstr.hpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="测试32位单文件上线\01ShellCodeOEP.cpp" />
+    <MASM Include="64位端口加载\GetModule.asm" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="64位端口加载\shellcode64.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
