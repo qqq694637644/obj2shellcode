@@ -1,5 +1,13 @@
-﻿#pragma once
+#pragma once
 #include "../shellcode.h"
+
+// 编译期配置：改用立即数，避免任何需要基址的绝对数据引用。
+// 修改端口/IP 后重新编译本段即可。
+#define SHELLCODE_SERVER_PORT 7878
+#define SHELLCODE_SERVER_IP1  127
+#define SHELLCODE_SERVER_IP2  0
+#define SHELLCODE_SERVER_IP3  0
+#define SHELLCODE_SERVER_IP4  1
 
 struct Mysockaddr_in {
 	short   sin_family;

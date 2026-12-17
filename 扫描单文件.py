@@ -6,13 +6,14 @@
 2. MT编译文件（静态链接CRT）
 3. 有数字签名且签名有效
 4. 排除指定公司的签名
-5. DllCharacteristics不包含DYNAMIC_BASE（ASLR）
+5. 不限制 ASLR（新的三段 shellcode 全部使用 RVA/REL32，与 DYNAMIC_BASE 无关）
 """
 
 import os
 import sys
 import pefile
 import subprocess
+import shutil
 from pathlib import Path
 from typing import List, Dict, Optional, Set
 import json
@@ -58,7 +59,6 @@ class PEScanner:
             "has_mt_runtime": 0,
             "has_signature": 0,
             "signature_valid": 0,
-            "no_dynamic_base": 0,
             "passed_all": 0,
             "errors": 0
         }
@@ -119,24 +119,29 @@ class PEScanner:
             (is_valid, company_name)
         """
         try:
-            # 方法1: 使用PowerShell的Get-AuthenticodeSignature
+            # 优先用 PowerShell 7 (pwsh)；Windows PowerShell 5.1 在继承 pwsh 的
+            # PSModulePath 时可能加载不到 Security 模块。
+            ps_exe = shutil.which("pwsh") or shutil.which("powershell")
+            if not ps_exe:
+                return False, None
+
+            escaped_path = file_path.replace("'", "''")
             ps_command = f'''
-            $sig = Get-AuthenticodeSignature -FilePath "{file_path}"
+            $sig = Get-AuthenticodeSignature -LiteralPath '{escaped_path}'
             $status = $sig.Status
             $subject = $sig.SignerCertificate.Subject
             Write-Output "$status|$subject"
             '''
-            
+
             result = subprocess.run(
-                ["powershell", "-Command", ps_command],
+                [ps_exe, "-NoProfile", "-Command", ps_command],
                 capture_output=True,
-                text=True,
                 timeout=10,
                 creationflags=subprocess.CREATE_NO_WINDOW
             )
-            
+            encoding = "utf-8" if os.path.basename(ps_exe).lower().startswith("pwsh") else "mbcs"
+            output = (result.stdout or b"").decode(encoding, "replace").strip()
             if result.returncode == 0:
-                output = result.stdout.strip()
                 if output:
                     parts = output.split('|')
                     status = parts[0].strip()
@@ -214,7 +219,7 @@ class PEScanner:
                 print("  [X] Not 32-bit")
                 pe.close()
                 return None
-            print("  [✓] 32-bit")
+            print("  [OK] 32-bit")
             self.scan_stats["is_32bit"] += 1
             
             # 检查2: MT编译
@@ -222,7 +227,7 @@ class PEScanner:
                 print("  [X] Not MT compiled (uses dynamic CRT)")
                 pe.close()
                 return None
-            print("  [✓] MT compiled (static CRT)")
+            print("  [OK] MT compiled (static CRT)")
             self.scan_stats["has_mt_runtime"] += 1
             
             # 检查3: 有数字签名
@@ -230,7 +235,7 @@ class PEScanner:
                 print("  [X] No digital signature")
                 pe.close()
                 return None
-            print("  [✓] Has digital signature")
+            print("  [OK] Has digital signature")
             self.scan_stats["has_signature"] += 1
             
             pe.close()  # 关闭PE对象，因为签名验证需要访问文件
@@ -240,36 +245,35 @@ class PEScanner:
             if not is_valid:
                 print("  [X] Invalid signature")
                 return None
-            print(f"  [✓] Valid signature (Company: {company_name})")
+            print(f"  [OK] Valid signature (Company: {company_name})")
             self.scan_stats["signature_valid"] += 1
             
             # 检查5: 排除指定公司
             if self.is_company_excluded(company_name):
                 print(f"  [X] Company excluded: {company_name}")
                 return None
-            print("  [✓] Company not in exclusion list")
+            print("  [OK] Company not in exclusion list")
             
-            # 重新加载PE文件进行最后的检查
+            # 重新读取 PE 头，记录 ImageBase/ASLR/CFG 供筛选参考（不再作为拒绝条件）
             pe = pefile.PE(file_path, fast_load=True)
-            
-            # 检查6: DllCharacteristics不包含DYNAMIC_BASE
-            if not self.check_dynamic_base(pe):
-                print("  [X] Has DYNAMIC_BASE (ASLR enabled)")
-                pe.close()
-                return None
-            print("  [✓] No DYNAMIC_BASE (ASLR disabled)")
-            self.scan_stats["no_dynamic_base"] += 1
-            
+            dll_characteristics = pe.OPTIONAL_HEADER.DllCharacteristics
+            image_base = pe.OPTIONAL_HEADER.ImageBase
+            has_aslr = bool(dll_characteristics & 0x0040)
+            has_cfg = bool(dll_characteristics & 0x4000)
             pe.close()
-            
+
             # 所有检查通过
-            print("  [✓✓✓] ALL CHECKS PASSED!")
+            print("  [PASS] ALL CHECKS PASSED!")
+            print(f"  [i] ImageBase=0x{image_base:X}, ASLR={has_aslr}, CFG={has_cfg}")
             self.scan_stats["passed_all"] += 1
-            
+
             file_info = {
                 "path": file_path,
                 "size": os.path.getsize(file_path),
                 "company": company_name,
+                "image_base": hex(image_base),
+                "aslr": has_aslr,
+                "cfg": has_cfg,
             }
             
             return file_info
@@ -334,7 +338,6 @@ class PEScanner:
         print(f"  MT compiled files:            {self.scan_stats['has_mt_runtime']}")
         print(f"  Files with signature:         {self.scan_stats['has_signature']}")
         print(f"  Files with valid signature:   {self.scan_stats['signature_valid']}")
-        print(f"  Files without DYNAMIC_BASE:   {self.scan_stats['no_dynamic_base']}")
         print(f"  Files passed all checks:      {self.scan_stats['passed_all']}")
         print(f"  Errors encountered:           {self.scan_stats['errors']}")
         
@@ -344,7 +347,11 @@ class PEScanner:
             for i, file_info in enumerate(self.matched_files, 1):
                 size_mb = file_info['size'] / (1024 * 1024)
                 print(f"{i}. {file_info['path']}")
-                print(f"   Size: {size_mb:.2f} MB, Company: {file_info['company']}")
+                print(
+                    f"   Size: {size_mb:.2f} MB, Company: {file_info['company']}, "
+                    f"ImageBase: {file_info.get('image_base', '?')}, "
+                    f"ASLR: {file_info.get('aslr', '?')}, CFG: {file_info.get('cfg', '?')}"
+                )
         else:
             print("\n[!] No files matched all criteria.")
 
@@ -367,26 +374,27 @@ def main():
     """主函数"""
     print("=" * 80)
     print("PE File Scanner")
-    print("Filters: 32-bit, MT compiled, Valid signature, No ASLR")
+    print("Filters: 32-bit, MT compiled, Valid signature (ASLR/ImageBase unrestricted)")
     print("=" * 80)
     
-    # 获取要扫描的盘符
+    # 获取要扫描的路径（盘符或目录）
     if len(sys.argv) > 1:
-        drive = sys.argv[1]
+        scan_path = sys.argv[1]
     else:
-        drive = input("\nEnter drive letter to scan (e.g., C:, D:): ").strip()
+        scan_path = input("\nEnter drive letter or directory to scan (e.g., C:, D:\\test): ").strip()
     
-    if not drive:
-        print("[!] No drive specified. Exiting.")
+    if not scan_path:
+        print("[!] No path specified. Exiting.")
         return
     
-    # 确保盘符格式正确
-    if not drive.endswith(':'):
-        drive += ':'
+    # 目录直接使用；盘符补上冒号
+    if not os.path.isdir(scan_path) and not scan_path.endswith(':'):
+        scan_path += ':'
     
-    if not os.path.exists(drive + "\\"):
-        print(f"[!] Drive {drive} does not exist or is not accessible.")
+    if not os.path.exists(scan_path + "\\"):
+        print(f"[!] Path {scan_path} does not exist or is not accessible.")
         return
+    drive = scan_path
     
     # 可选：限制扫描文件数（用于测试）
     max_files = None
