@@ -33,6 +33,18 @@
       <Configuration>大小优化</Configuration>
       <Platform>x64</Platform>
     </ProjectConfiguration>
+    <ProjectConfiguration Include="ShellOEP|Win32">
+      <Configuration>ShellOEP</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="ShellInitEnv|Win32">
+      <Configuration>ShellInitEnv</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="ShellFindHash|Win32">
+      <Configuration>ShellFindHash</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <VCProjectVersion>16.0</VCProjectVersion>
@@ -105,6 +117,14 @@
     <LLVMToolsVersion>17.0.6</LLVMToolsVersion>
     <VCToolsVersion>14.38.33130</VCToolsVersion>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='ShellOEP' Or '$(Configuration)'=='ShellInitEnv' Or '$(Configuration)'=='ShellFindHash'" Label="Configuration">
+    <ConfigurationType>StaticLibrary</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+    <WholeProgramOptimization>false</WholeProgramOptimization>
+    <CharacterSet>Unicode</CharacterSet>
+    <VCToolsVersion>14.44.35207</VCToolsVersion>
+  </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
   <ImportGroup Label="ExtensionSettings">
     <Import Project="$(VCTargetsPath)\BuildCustomizations\masm.props" />
@@ -121,6 +141,9 @@
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
   </ImportGroup>
   <ImportGroup Condition="'$(Configuration)|$(Platform)'=='ollvm|Win32'" Label="PropertySheets">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <ImportGroup Condition="'$(Configuration)'=='ShellOEP' Or '$(Configuration)'=='ShellInitEnv' Or '$(Configuration)'=='ShellFindHash'" Label="PropertySheets">
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
   </ImportGroup>
   <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
@@ -159,6 +182,12 @@
     <OutDir>$(SolutionDir)bin\</OutDir>
     <IntDir>\bin\intermediate</IntDir>
     <TargetName>payload_Release_Win32</TargetName>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='ShellOEP' Or '$(Configuration)'=='ShellInitEnv' Or '$(Configuration)'=='ShellFindHash'">
+    <LinkIncremental>false</LinkIncremental>
+    <OutDir>$(ProjectDir)bin\</OutDir>
+    <IntDir>$(ProjectDir)bin\intermediate\$(Configuration)\</IntDir>
+    <TargetName>payload_$(Configuration)_Win32</TargetName>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <LinkIncremental>true</LinkIncremental>
@@ -248,6 +277,34 @@
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
       <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
+      <Optimization>MinSpace</Optimization>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <ExceptionHandling>false</ExceptionHandling>
+      <BufferSecurityCheck>false</BufferSecurityCheck>
+      <FavorSizeOrSpeed>Size</FavorSizeOrSpeed>
+      <EnableEnhancedInstructionSet>NoExtensions</EnableEnhancedInstructionSet>
+      <CallingConvention>StdCall</CallingConvention>
+      <OmitFramePointers>true</OmitFramePointers>
+    </ClCompile>
+    <Link>
+      <SubSystem>
+      </SubSystem>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <OptimizeReferences>true</OptimizeReferences>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='ShellOEP' Or '$(Configuration)'=='ShellInitEnv' Or '$(Configuration)'=='ShellFindHash'">
+    <ClCompile>
+      <WarningLevel>Level3</WarningLevel>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <SDLCheck>false</SDLCheck>
+      <PreprocessorDefinitions>LAZY_IMPORTER_HARDENED_MODULE_CHECKS;WIN32;NDEBUG;_LIB;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ConformanceMode>true</ConformanceMode>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
+      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
       <Optimization>MinSpace</Optimization>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <ExceptionHandling>false</ExceptionHandling>
@@ -411,10 +468,23 @@
     <ClInclude Include="xorstr.hpp" />
   </ItemGroup>
   <ItemGroup>
-    <MASM Include="64位端口加载\GetModule.asm" />
+    <MASM Include="64位端口加载\GetModule.asm">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='ShellOEP' Or '$(Configuration)'=='ShellInitEnv' Or '$(Configuration)'=='ShellFindHash'">true</ExcludedFromBuild>
+    </MASM>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="64位端口加载\shellcode64.cpp" />
+    <ClCompile Include="64位端口加载\shellcode64.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='ShellOEP' Or '$(Configuration)'=='ShellInitEnv' Or '$(Configuration)'=='ShellFindHash'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="上海冲锋\01ShellCodeOEP改进版.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'!='ShellOEP'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="上海冲锋\02InitEnv.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'!='ShellInitEnv'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="上海冲锋\03FindHash.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'!='ShellFindHash'">true</ExcludedFromBuild>
+    </ClCompile>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
