@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-扫描指定盘符/目录下的 .exe 文件并筛选可用于 shellcode 注入的宿主。
+扫描指定盘符/目录下的 .exe 文件，按 PE 属性、编译方式、数字签名和公司规则筛选可执行文件。
 
 筛选顺序（中间统计按此顺序逐级计数）：
 1. 32 位 PE
@@ -20,10 +20,14 @@
 
 所有队列都有容量上限；统计只由主线程更新；最终 matched_files 按枚举顺序输出，
 以便与 单文件去重.py 的“先出现者保留”规则兼容。
+
+目录枚举默认使用单线程 os.walk；传入 --enum-workers N（N>1）时使用保序并行目录预取：
+逻辑遍历顺序与 os.walk 一致，目录读取并行执行，返回结果仍按原顺序产出。
 """
 
 import argparse
 import json
+import math
 import os
 import queue
 import shutil
@@ -32,10 +36,16 @@ import sys
 import threading
 import time
 from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Dict, List, Optional
 
 import pefile
+
+try:
+    import psutil as _psutil
+except Exception:
+    _psutil = None
 
 
 # ============================================================================
@@ -69,6 +79,7 @@ EXCLUDED_DIR_NAMES = {
 
 DEFAULT_WORKERS = 8
 DEFAULT_SIGN_WORKERS = 4
+DEFAULT_ENUM_WORKERS = 1
 DEFAULT_FILE_QUEUE_SIZE = 256
 DEFAULT_SIGN_QUEUE_SIZE = 128
 DEFAULT_RESULT_QUEUE_SIZE = 256
@@ -132,15 +143,20 @@ class SignatureProcessError(Exception):
         self.kind = kind
 
 
-def _put_with_stop(q: queue.Queue, item, stop_event: threading.Event) -> bool:
-    """带容量上限的入队，同时响应停止信号。"""
+def _put_with_stop(q: queue.Queue, item, stop_event: threading.Event):
+    """带容量上限的入队，同时响应停止信号；返回 (是否入队成功, 队列满阻塞秒数)。"""
+    blocked = 0.0
     while not stop_event.is_set():
+        was_full = q.full()
+        t0 = time.perf_counter()
         try:
             q.put(item, timeout=0.1)
-            return True
+            if was_full:
+                blocked += time.perf_counter() - t0
+            return True, blocked
         except queue.Full:
-            continue
-    return False
+            blocked += time.perf_counter() - t0
+    return False, blocked
 
 
 def _extract_company(subject: Optional[str]) -> Optional[str]:
@@ -161,6 +177,208 @@ def _format_duration(seconds: float) -> str:
     if hours:
         return "%d:%02d:%02d" % (hours, minutes, secs)
     return "%02d:%02d" % (minutes, secs)
+
+
+class ScanMetrics:
+    """线程安全的运行指标：实时速率、目录耗时、worker 忙碌率、队列与系统资源。"""
+
+    def __init__(self, pe_workers: int, sign_workers: int):
+        self._lock = threading.Lock()
+        self.pe_workers = max(1, int(pe_workers))
+        self.sign_workers = max(1, int(sign_workers))
+
+        self.pe_busy_seconds = 0.0
+        self.sign_busy_seconds = 0.0
+        self.directories_enumerated = 0
+        self.directory_errors = 0
+        self.dir_latency_samples = deque(maxlen=4096)
+        self.queue_put_blocked = {"file": 0.0, "sign": 0.0, "result": 0.0}
+
+        self._queue_len_sums = {"file": 0, "sign": 0, "result": 0}
+        self._queue_len_samples = 0
+        self._rate_samples = deque()
+        self._last_sample_time = 0.0
+
+        self._psutil = _psutil
+        self._last_sys_time = None
+        self._last_disk = None
+        self._last_net = None
+        self.cpu_percent = None
+        self.memory_percent = None
+        self.disk_read_mb_s = 0.0
+        self.disk_write_mb_s = 0.0
+        self.net_sent_mb_s = 0.0
+        self.net_recv_mb_s = 0.0
+
+    def record_pe_busy(self, seconds: float):
+        if seconds <= 0:
+            return
+        with self._lock:
+            self.pe_busy_seconds += seconds
+
+    def record_sign_busy(self, seconds: float):
+        if seconds <= 0:
+            return
+        with self._lock:
+            self.sign_busy_seconds += seconds
+
+    def record_directory(self, seconds: float):
+        with self._lock:
+            self.directories_enumerated += 1
+            self.dir_latency_samples.append(max(0.0, seconds))
+
+    def record_directory_error(self, message: str = ""):
+        with self._lock:
+            self.directory_errors += 1
+
+    def record_queue_blocked(self, name: str, seconds: float):
+        if seconds <= 0 or name not in self.queue_put_blocked:
+            return
+        with self._lock:
+            self.queue_put_blocked[name] += seconds
+
+    def _sample_system_locked(self, now: float):
+        if self._psutil is None:
+            return
+        try:
+            self.cpu_percent = float(self._psutil.cpu_percent(interval=None))
+            self.memory_percent = float(self._psutil.virtual_memory().percent)
+            disk = self._psutil.disk_io_counters()
+            net = self._psutil.net_io_counters()
+            if self._last_sys_time is not None and disk is not None and net is not None:
+                dt = now - self._last_sys_time
+                if dt > 0 and self._last_disk is not None and self._last_net is not None:
+                    self.disk_read_mb_s = max(
+                        0.0, (disk.read_bytes - self._last_disk.read_bytes) / dt / 1048576.0
+                    )
+                    self.disk_write_mb_s = max(
+                        0.0, (disk.write_bytes - self._last_disk.write_bytes) / dt / 1048576.0
+                    )
+                    self.net_sent_mb_s = max(
+                        0.0, (net.bytes_sent - self._last_net.bytes_sent) / dt / 1048576.0
+                    )
+                    self.net_recv_mb_s = max(
+                        0.0, (net.bytes_recv - self._last_net.bytes_recv) / dt / 1048576.0
+                    )
+            self._last_disk = disk
+            self._last_net = net
+            self._last_sys_time = now
+        except Exception:
+            # psutil 不可用或采样失败时自动降级，不影响扫描逻辑。
+            self._psutil = None
+            self.cpu_percent = None
+            self.memory_percent = None
+            self.disk_read_mb_s = 0.0
+            self.disk_write_mb_s = 0.0
+            self.net_sent_mb_s = 0.0
+            self.net_recv_mb_s = 0.0
+
+    def update_samples(self, now: float, discovered: int, completed: int,
+                       queue_sizes: Dict[str, int]):
+        with self._lock:
+            if now - self._last_sample_time >= 0.5:
+                self._rate_samples.append((now, discovered, completed))
+                while len(self._rate_samples) > 1 and self._rate_samples[0][0] < now - 10.0:
+                    self._rate_samples.popleft()
+                for name in ("file", "sign", "result"):
+                    self._queue_len_sums[name] += int(queue_sizes.get(name, 0))
+                self._queue_len_samples += 1
+                self._last_sample_time = now
+            if self._last_sys_time is None or now - self._last_sys_time >= 1.0:
+                self._sample_system_locked(now)
+
+    def directory_counts(self):
+        with self._lock:
+            return self.directories_enumerated, self.directory_errors
+
+    def snapshot(self, now: float, discovered: int, completed: int,
+                 elapsed: float) -> Dict:
+        with self._lock:
+            if self._rate_samples:
+                target = now - 5.0
+                base = None
+                for sample in self._rate_samples:
+                    if sample[0] <= target:
+                        base = sample
+                    else:
+                        break
+                if base is None:
+                    base = self._rate_samples[0]
+                dt = max(1e-9, now - base[0])
+                discover_rate = max(0.0, (discovered - base[1]) / dt)
+                complete_rate = max(0.0, (completed - base[2]) / dt)
+            else:
+                discover_rate = 0.0
+                complete_rate = 0.0
+
+            lat_sorted = sorted(self.dir_latency_samples)
+            if lat_sorted:
+                n = len(lat_sorted)
+                avg_ms = sum(lat_sorted) / n * 1000.0
+                p95_ms = lat_sorted[max(0, math.ceil(0.95 * n) - 1)] * 1000.0
+            else:
+                avg_ms = 0.0
+                p95_ms = 0.0
+
+            samples = max(1, self._queue_len_samples)
+            queue_avg = {
+                name: self._queue_len_sums[name] / samples
+                for name in ("file", "sign", "result")
+            }
+            elapsed = max(1e-9, elapsed)
+            pe_busy_pct = min(
+                100.0, self.pe_busy_seconds / (self.pe_workers * elapsed) * 100.0
+            )
+            sign_busy_pct = min(
+                100.0, self.sign_busy_seconds / (self.sign_workers * elapsed) * 100.0
+            )
+            return {
+                "discover_rate_5s": discover_rate,
+                "complete_rate_5s": complete_rate,
+                "directories_enumerated": self.directories_enumerated,
+                "directory_errors": self.directory_errors,
+                "dir_avg_ms": avg_ms,
+                "dir_p95_ms": p95_ms,
+                "pe_busy_pct": pe_busy_pct,
+                "sign_busy_pct": sign_busy_pct,
+                "queue_avg": queue_avg,
+                "queue_put_blocked": dict(self.queue_put_blocked),
+                "cpu_percent": self.cpu_percent,
+                "memory_percent": self.memory_percent,
+                "disk_read_mb_s": self.disk_read_mb_s,
+                "disk_write_mb_s": self.disk_write_mb_s,
+                "net_sent_mb_s": self.net_sent_mb_s,
+                "net_recv_mb_s": self.net_recv_mb_s,
+            }
+
+
+def _list_directory(path: str):
+    """
+    线程池任务：只读取一个目录，不递归。
+    返回 (path, [(dir_name, follow_flag), ...], [file_name, ...], 耗时秒, 错误)。
+    目录/文件顺序与 os.scandir 一致，用于保持与 os.walk 相同的遍历顺序。
+    """
+    t0 = time.perf_counter()
+    dirs = []
+    files = []
+    try:
+        with os.scandir(path) as entries:
+            for entry in entries:
+                try:
+                    is_dir = entry.is_dir()
+                except OSError:
+                    is_dir = False
+                if is_dir:
+                    try:
+                        is_link = entry.is_symlink()
+                    except OSError:
+                        is_link = False
+                    dirs.append((entry.name, not is_link))
+                else:
+                    files.append(entry.name)
+        return path, dirs, files, time.perf_counter() - t0, None
+    except OSError as exc:
+        return path, None, None, time.perf_counter() - t0, exc
 
 
 # ============================================================================
@@ -381,11 +599,13 @@ class SignatureWorkerPool:
         result_queue: queue.Queue,
         stop_event: threading.Event,
         timeout: float,
+        metrics: Optional[ScanMetrics] = None,
     ):
         self.sign_queue = sign_queue
         self.result_queue = result_queue
         self.stop_event = stop_event
         self.timeout = timeout
+        self.metrics = metrics
         self.workers = [
             PersistentSignatureWorker(ps_exe, script_path, timeout)
             for _ in range(worker_count)
@@ -409,6 +629,7 @@ class SignatureWorkerPool:
         while attempt <= MAX_SIGN_RETRIES:
             if self.stop_event.is_set():
                 return None
+            t0 = time.perf_counter()
             try:
                 status, subject = worker.verify(task.path)
                 return SignatureOutcomeMessage(
@@ -422,6 +643,15 @@ class SignatureWorkerPool:
                 if exc.kind == "closed":
                     break
                 attempt += 1
+            except Exception as exc:
+                last_kind = "worker"
+                last_error = str(exc)
+                if self.stop_event.is_set():
+                    return None
+                attempt += 1
+            finally:
+                if self.metrics is not None:
+                    self.metrics.record_sign_busy(time.perf_counter() - t0)
 
         return SignatureOutcomeMessage(
             task=task, error_kind=last_kind, error=last_error
@@ -438,7 +668,10 @@ class SignatureWorkerPool:
                 outcome = self._verify_with_retry(worker, task)
                 if outcome is None or self.stop_event.is_set():
                     continue
-                if not _put_with_stop(self.result_queue, outcome, self.stop_event):
+                ok, blocked = _put_with_stop(self.result_queue, outcome, self.stop_event)
+                if self.metrics is not None and blocked > 0:
+                    self.metrics.record_queue_blocked("result", blocked)
+                if not ok:
                     break
         finally:
             worker.close()
@@ -463,6 +696,7 @@ class PEScanner:
         drive_letter: str,
         workers: int = DEFAULT_WORKERS,
         sign_workers: int = DEFAULT_SIGN_WORKERS,
+        enum_workers: int = DEFAULT_ENUM_WORKERS,
         verbose: bool = False,
         file_queue_size: int = DEFAULT_FILE_QUEUE_SIZE,
         sign_queue_size: int = DEFAULT_SIGN_QUEUE_SIZE,
@@ -472,6 +706,7 @@ class PEScanner:
         self.drive_letter = drive_letter.rstrip("\\")
         self.workers = workers
         self.sign_workers = sign_workers
+        self.enum_workers = max(1, int(enum_workers))
         self.verbose = verbose
         self.file_queue_size = file_queue_size
         self.sign_queue_size = sign_queue_size
@@ -513,7 +748,12 @@ class PEScanner:
             "signature_crash": 0,
             "signature_comm_errors": 0,
             "signature_worker_errors": 0,
+            "directories_enumerated": 0,
+            "directory_errors": 0,
         }
+        self._metrics = ScanMetrics(self.workers, self.sign_workers)
+        self._last_diag = 0.0
+        self._latest_snapshot: Optional[Dict] = None
         self._stop_event = threading.Event()
         self._enumeration_done = threading.Event()
         self._state_lock = threading.Lock()
@@ -574,10 +814,112 @@ class PEScanner:
 
     # ---------------------------- 生产者 ----------------------------
 
+    def _on_walk_error(self, exc):
+        self._metrics.record_directory_error(str(exc))
+
+    def _walk_single(self, start_path: str):
+        """单线程 os.walk，保持原始顺序；记录每个目录的读取耗时和错误数。"""
+        walker = os.walk(start_path, onerror=self._on_walk_error)
+        while True:
+            if self._stop_event.is_set():
+                return
+            t0 = time.perf_counter()
+            try:
+                root, dirs, files = next(walker)
+            except StopIteration:
+                break
+            self._metrics.record_directory(time.perf_counter() - t0)
+            yield root, dirs, files
+
+    def _walk_parallel(self, start_path: str):
+        """
+        保序并行目录预取：
+        - 目录读取由线程池并行完成；
+        - 逻辑 DFS 顺序与 os.walk 相同（scandir 顺序、先目录后子孙）；
+        - worker 只返回目录列表，不向自身消费的队列投递子目录，避免环形入队死锁；
+        - 在途任务数受信号量限制，Ctrl+C/停止时取消未开始任务。
+        """
+        workers = max(1, int(self.enum_workers))
+        max_pending = max(workers * 4, 8)
+        sem = threading.BoundedSemaphore(max_pending)
+        executor = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="enum")
+
+        def submit(path: str):
+            while not self._stop_event.is_set():
+                if sem.acquire(timeout=0.1):
+                    try:
+                        fut = executor.submit(_list_directory, path)
+                    except Exception:
+                        sem.release()
+                        return None
+                    fut.add_done_callback(lambda _f: sem.release())
+                    return fut
+            return None
+
+        stack = []
+        try:
+            root_fut = submit(start_path)
+            if root_fut is None:
+                return
+            stack.append((start_path, root_fut))
+            while stack and not self._stop_event.is_set():
+                path, fut = stack.pop()
+                if fut is None:
+                    fut = submit(path)
+                    if fut is None:
+                        break
+                try:
+                    got_path, dirs_with_follow, files, elapsed, err = fut.result()
+                except Exception as exc:
+                    self._on_walk_error(exc)
+                    continue
+                if err is not None:
+                    self._metrics.record_directory_error(str(err))
+                    continue
+                self._metrics.record_directory(elapsed)
+
+                kept = [
+                    (name, follow)
+                    for name, follow in dirs_with_follow
+                    if name.lower() not in EXCLUDED_DIR_NAMES
+                ]
+                child_nodes = []
+                for name, follow in kept:
+                    if not follow or self._stop_event.is_set():
+                        continue
+                    child = os.path.join(got_path, name)
+                    if sem.acquire(blocking=False):
+                        try:
+                            child_fut = executor.submit(_list_directory, child)
+                        except Exception:
+                            sem.release()
+                            child_nodes.append((child, None))
+                            continue
+                        child_fut.add_done_callback(lambda _f: sem.release())
+                        child_nodes.append((child, child_fut))
+                    else:
+                        child_nodes.append((child, None))
+
+                yield got_path, [name for name, _follow in kept], files
+                if self._stop_event.is_set():
+                    return
+                for node in reversed(child_nodes):
+                    stack.append(node)
+        finally:
+            for _path, fut in stack:
+                if fut is not None:
+                    fut.cancel()
+            executor.shutdown(wait=False, cancel_futures=True)
+
     def _producer_loop(self, start_path: str):
         seq = 0
+        walker = (
+            self._walk_parallel(start_path)
+            if self.enum_workers > 1
+            else self._walk_single(start_path)
+        )
         try:
-            for root, dirs, files in os.walk(start_path):
+            for root, dirs, files in walker:
                 if self._stop_event.is_set():
                     return
                 dirs[:] = [
@@ -595,11 +937,20 @@ class PEScanner:
                     seq += 1
                     with self._state_lock:
                         self._discovered_count = seq
-                    if not _put_with_stop(self._file_queue, item, self._stop_event):
+                    ok, blocked = _put_with_stop(
+                        self._file_queue, item, self._stop_event
+                    )
+                    if blocked > 0:
+                        self._metrics.record_queue_blocked("file", blocked)
+                    if not ok:
                         return
         except Exception as exc:
             print("\n[!] Directory enumeration error: %s" % exc, file=sys.stderr)
         finally:
+            try:
+                walker.close()
+            except Exception:
+                pass
             self._enumeration_done.set()
 
     # ---------------------------- PE 阶段 ----------------------------
@@ -705,19 +1056,32 @@ class PEScanner:
             except queue.Empty:
                 continue
 
+            t0 = time.perf_counter()
             try:
                 outcome = self._inspect_file(item)
             except Exception as exc:
                 outcome = ScanResult(
                     item.seq, item.path, "error", "pe_error", error=str(exc)
                 )
+            finally:
+                self._metrics.record_pe_busy(time.perf_counter() - t0)
 
             if isinstance(outcome, tuple):
                 # ("signature", SignatureTask)
-                if not _put_with_stop(self._sign_queue, outcome[1], self._stop_event):
+                ok, blocked = _put_with_stop(
+                    self._sign_queue, outcome[1], self._stop_event
+                )
+                if blocked > 0:
+                    self._metrics.record_queue_blocked("sign", blocked)
+                if not ok:
                     break
             else:
-                if not _put_with_stop(self._result_queue, outcome, self._stop_event):
+                ok, blocked = _put_with_stop(
+                    self._result_queue, outcome, self._stop_event
+                )
+                if blocked > 0:
+                    self._metrics.record_queue_blocked("result", blocked)
+                if not ok:
                     break
 
     # ---------------------------- 结果汇总（仅主线程） ----------------------------
@@ -856,48 +1220,97 @@ class PEScanner:
 
     # ---------------------------- 进度显示 ----------------------------
 
-    def _format_progress(self) -> str:
+    def _queue_sizes(self) -> Dict[str, int]:
+        return {
+            "file": self._file_queue.qsize() if self._file_queue else 0,
+            "sign": self._sign_queue.qsize() if self._sign_queue else 0,
+            "result": self._result_queue.qsize() if self._result_queue else 0,
+        }
+
+    def _format_progress(self, snap: Dict) -> str:
         with self._state_lock:
             discovered = self._discovered_count
             completed = self._completed_count
 
-        elapsed = max(1e-9, time.monotonic() - self._start_time)
-        rate = completed / elapsed
-        queued = self._file_queue.qsize() if self._file_queue else 0
-        sig_queued = self._sign_queue.qsize() if self._sign_queue else 0
+        queues = self._queue_sizes()
         inflight = max(0, discovered - completed)
         stats = self.scan_stats
+        disc_rate = snap["discover_rate_5s"]
+        comp_rate = snap["complete_rate_5s"]
+        dir_err = snap["directory_errors"]
 
         if self._enumeration_done.is_set():
             total = discovered
             percent = (100.0 * completed / total) if total else 100.0
             remaining = max(0, total - completed)
-            eta = _format_duration(remaining / rate) if rate > 0 else "--:--"
+            eta = _format_duration(remaining / comp_rate) if comp_rate > 0 else "--:--"
             return (
-                "[扫描] %d/%d (%.1f%%) 匹配=%d 错误=%d 速率=%.1f/s "
-                "ETA=%s 文件队列=%d 签名队列=%d 在途=%d"
+                "[扫描] %d/%d (%.1f%%) 匹配=%d 错误=%d 目录错误=%d | "
+                "发现5s=%.1f/s 完成5s=%.1f/s | 队列 文件=%d 签名=%d 结果=%d | "
+                "ETA=%s 在途=%d"
                 % (
                     completed, total, percent, stats["passed_all"], stats["errors"],
-                    rate, eta, queued, sig_queued, inflight,
+                    dir_err, disc_rate, comp_rate,
+                    queues["file"], queues["sign"], queues["result"],
+                    eta, inflight,
                 )
             )
         return (
-            "[枚举中] 发现=%d 完成=%d 匹配=%d 错误=%d 速率=%.1f/s "
-            "文件队列=%d 签名队列=%d 在途=%d"
+            "[枚举中] 发现=%d 完成=%d 匹配=%d 错误=%d 目录错误=%d | "
+            "发现5s=%.1f/s 完成5s=%.1f/s | 队列 文件=%d 签名=%d 结果=%d | 在途=%d"
             % (
                 discovered, completed, stats["passed_all"], stats["errors"],
-                rate, queued, sig_queued, inflight,
+                dir_err, disc_rate, comp_rate,
+                queues["file"], queues["sign"], queues["result"], inflight,
+            )
+        )
+
+    def _format_diagnostics(self, snap: Dict) -> str:
+        qavg = snap["queue_avg"]
+        qblock = snap["queue_put_blocked"]
+        if snap["cpu_percent"] is None:
+            sys_text = "CPU=n/a 内存=n/a 磁盘=n/a 网络=n/a"
+        else:
+            sys_text = (
+                "CPU=%.0f%% 内存=%.0f%% 磁盘读=%.2fMB/s 磁盘写=%.2fMB/s "
+                "网络收=%.2fMB/s 网络发=%.2fMB/s"
+                % (
+                    snap["cpu_percent"], snap["memory_percent"],
+                    snap["disk_read_mb_s"], snap["disk_write_mb_s"],
+                    snap["net_recv_mb_s"], snap["net_sent_mb_s"],
+                )
+            )
+        return (
+            "[指标] 目录枚举=%d 目录错误=%d 目录耗时 avg=%.1fms P95=%.1fms | "
+            "PE忙=%.0f%% 签名忙=%.0f%% | 队列均值 文件=%.1f 签名=%.1f 结果=%.1f | "
+            "队列阻塞 文件=%.2fs 签名=%.2fs 结果=%.2fs | %s"
+            % (
+                snap["directories_enumerated"], snap["directory_errors"],
+                snap["dir_avg_ms"], snap["dir_p95_ms"],
+                snap["pe_busy_pct"], snap["sign_busy_pct"],
+                qavg["file"], qavg["sign"], qavg["result"],
+                qblock["file"], qblock["sign"], qblock["result"],
+                sys_text,
             )
         )
 
     def _maybe_update_progress(self, force: bool = False, final: bool = False):
         now = time.monotonic()
+        with self._state_lock:
+            discovered = self._discovered_count
+            completed = self._completed_count
+        queues = self._queue_sizes()
+        self._metrics.update_samples(now, discovered, completed, queues)
+        elapsed = max(1e-9, now - self._start_time)
+        snap = self._metrics.snapshot(now, discovered, completed, elapsed)
+        self._latest_snapshot = snap
+
         is_tty = getattr(sys.stdout, "isatty", lambda: False)()
         interval = 0.25 if is_tty else 2.0
         if not force and (now - self._last_progress) < interval:
             return
         self._last_progress = now
-        text = self._format_progress()
+        text = self._format_progress(snap)
 
         if is_tty:
             width = max(len(text), self._progress_width)
@@ -905,12 +1318,23 @@ class PEScanner:
             if final:
                 sys.stdout.write("\n")
             sys.stdout.flush()
-            self._progress_active = True
+            self._progress_active = not final
             self._progress_width = len(text)
-            if final:
-                self._progress_active = False
         else:
             print(text, flush=True)
+
+        # 每 5 秒输出一行详细诊断指标；最终结算时强制输出。
+        if final or (now - self._last_diag) >= 5.0:
+            self._last_diag = now
+            diag = self._format_diagnostics(snap)
+            if is_tty and self._progress_active:
+                sys.stdout.write("\r" + " " * self._progress_width + "\r")
+                sys.stdout.write(diag + "\n")
+                sys.stdout.flush()
+                self._progress_width = 0
+                self._progress_active = False
+            else:
+                print(diag, flush=True)
 
     def _write_verbose(self, text: str):
         is_tty = getattr(sys.stdout, "isatty", lambda: False)()
@@ -929,7 +1353,8 @@ class PEScanner:
         print(f"\n[+] Starting scan from: {start_path}")
         print(f"[+] Excluded companies: {', '.join(EXCLUDED_COMPANIES)}")
         print(
-            f"[+] Workers: scan={self.workers}, sign={self.sign_workers}, "
+            f"[+] Workers: enum={self.enum_workers}, scan={self.workers}, "
+            f"sign={self.sign_workers}, "
             f"queues={self.file_queue_size}/{self.sign_queue_size}/{self.result_queue_size}"
         )
 
@@ -949,6 +1374,10 @@ class PEScanner:
         self._last_progress = 0.0
         self._progress_width = 0
         self._progress_active = False
+        # 起始样本用于计算扫描刚开始时的 5 秒平均速率。
+        self._metrics.update_samples(
+            self._start_time, 0, 0, {"file": 0, "sign": 0, "result": 0}
+        )
 
         self._signature_pool = SignatureWorkerPool(
             worker_count=self.sign_workers,
@@ -958,6 +1387,7 @@ class PEScanner:
             result_queue=self._result_queue,
             stop_event=self._stop_event,
             timeout=self.sign_timeout,
+            metrics=self._metrics,
         )
         self._producer_thread = threading.Thread(
             target=self._producer_loop, args=(start_path,), name="pe-walk", daemon=True
@@ -989,6 +1419,9 @@ class PEScanner:
                 self._producer_thread.join(timeout=2.0)
             # 收尾阶段再结算一次已经完成的结果（中断时尤其有用）。
             self._consume_pending_results()
+            dirs, derr = self._metrics.directory_counts()
+            self.scan_stats["directories_enumerated"] = dirs
+            self.scan_stats["directory_errors"] = derr
             self.matched_files = [
                 self._matched_by_seq[key] for key in sorted(self._matched_by_seq)
             ]
@@ -1009,12 +1442,50 @@ class PEScanner:
         print(f"  MT compiled files:            {self.scan_stats['has_mt_runtime']}")
         print(f"  Files with valid signature:   {self.scan_stats['signature_valid']}")
         print(f"  Files passed all checks:      {self.scan_stats['passed_all']}")
+        print(f"  Directories enumerated:       {self.scan_stats.get('directories_enumerated', 0)}")
+        print(f"  Directory errors:             {self.scan_stats.get('directory_errors', 0)}")
         print(f"  Errors encountered:           {self.scan_stats['errors']}")
         print(f"    signature invalid:          {self.scan_stats['signature_invalid']}")
         print(f"    signature timeout:          {self.scan_stats['signature_timeout']}")
         print(f"    signature worker crash:     {self.scan_stats['signature_crash']}")
         print(f"    signature comm errors:      {self.scan_stats['signature_comm_errors']}")
         print(f"    signature worker errors:    {self.scan_stats['signature_worker_errors']}")
+
+        snap = self._latest_snapshot
+        if snap:
+            qavg = snap["queue_avg"]
+            qblock = snap["queue_put_blocked"]
+            print("\nRuntime diagnostics:")
+            print(f"  Directory latency avg/P95:    {snap['dir_avg_ms']:.2f} ms / {snap['dir_p95_ms']:.2f} ms")
+            print(f"  PE worker busy (avg):         {snap['pe_busy_pct']:.1f}%")
+            print(f"  Signature worker busy (avg):  {snap['sign_busy_pct']:.1f}%")
+            print(
+                "  Queue avg (file/sign/result): %.1f / %.1f / %.1f"
+                % (qavg["file"], qavg["sign"], qavg["result"])
+            )
+            print(
+                "  Queue blocked sec (file/sign/result): %.2f / %.2f / %.2f"
+                % (qblock["file"], qblock["sign"], qblock["result"])
+            )
+            print(
+                "  Last-5s (discover/complete):  %.1f/s / %.1f/s"
+                % (snap["discover_rate_5s"], snap["complete_rate_5s"])
+            )
+            if snap["cpu_percent"] is None:
+                print("  System metrics:               n/a (psutil unavailable)")
+            else:
+                print(
+                    "  CPU/MEM:                      %.0f%% / %.0f%%"
+                    % (snap["cpu_percent"], snap["memory_percent"])
+                )
+                print(
+                    "  Disk read/write:              %.2f / %.2f MB/s"
+                    % (snap["disk_read_mb_s"], snap["disk_write_mb_s"])
+                )
+                print(
+                    "  Network recv/send:            %.2f / %.2f MB/s"
+                    % (snap["net_recv_mb_s"], snap["net_sent_mb_s"])
+                )
 
         if self.matched_files:
             print(f"\n[+] Found {len(self.matched_files)} matching files:")
@@ -1055,10 +1526,13 @@ def _positive_int(value: str) -> int:
 
 def main():
     parser = argparse.ArgumentParser(
-        description="并发扫描 .exe，按 PE/MT/签名/DYNAMIC_BASE/公司规则筛选宿主"
+        description="并发扫描 .exe，按 PE/MT/签名/DYNAMIC_BASE/公司规则筛选目标文件"
     )
     parser.add_argument("path", nargs="?", help="要扫描的盘符或目录（不填则交互输入）")
     parser.add_argument("max_files", nargs="?", type=int, help="最多扫描的 .exe 数量")
+    parser.add_argument("--enum-workers", dest="enum_workers", type=_positive_int,
+                        default=DEFAULT_ENUM_WORKERS,
+                        help="目录枚举预取线程数（默认 %(default)s；1=单线程 os.walk，>1=保序并行预取）")
     parser.add_argument("--workers", type=_positive_int, default=DEFAULT_WORKERS,
                         help="PE 解析工作线程数（默认 %(default)s）")
     parser.add_argument("--sign-workers", dest="sign_workers", type=_positive_int,
@@ -1108,6 +1582,7 @@ def main():
         drive,
         workers=args.workers,
         sign_workers=args.sign_workers,
+        enum_workers=args.enum_workers,
         verbose=args.verbose,
         file_queue_size=args.file_queue_size,
         sign_queue_size=args.sign_queue_size,
