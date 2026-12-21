@@ -6,7 +6,7 @@
 2. MT编译文件（静态链接CRT）
 3. 有数字签名且签名有效
 4. 排除指定公司的签名
-5. 不限制 ASLR（新的三段 shellcode 全部使用 RVA/REL32，与 DYNAMIC_BASE 无关）
+5. DllCharacteristics 必须包含 DYNAMIC_BASE（启用 ASLR；固定基址文件排除）
 """
 
 import os
@@ -59,6 +59,7 @@ class PEScanner:
             "has_mt_runtime": 0,
             "has_signature": 0,
             "signature_valid": 0,
+            "has_dynamic_base": 0,
             "passed_all": 0,
             "errors": 0
         }
@@ -170,15 +171,15 @@ class PEScanner:
         """
         检查DllCharacteristics是否包含DYNAMIC_BASE标志
         Returns:
-            True if DYNAMIC_BASE is NOT set (符合要求)
-            False if DYNAMIC_BASE is set (不符合要求)
+            True if DYNAMIC_BASE is set（启用动态基址/ASLR，符合要求）
+            False if DYNAMIC_BASE is NOT set（固定基址，排除）
         """
         try:
             dll_characteristics = pe.OPTIONAL_HEADER.DllCharacteristics
             DYNAMIC_BASE = 0x0040  # IMAGE_DLLCHARACTERISTICS_DYNAMIC_BASE
-            
-            # 返回True表示没有DYNAMIC_BASE标志（符合要求）
-            return (dll_characteristics & DYNAMIC_BASE) == 0
+
+            # 返回True表示启用了DYNAMIC_BASE（动态基址）
+            return (dll_characteristics & DYNAMIC_BASE) != 0
         except Exception as e:
             print(f"  [!] Error checking DllCharacteristics: {e}")
             return False
@@ -254,8 +255,14 @@ class PEScanner:
                 return None
             print("  [OK] Company not in exclusion list")
             
-            # 重新读取 PE 头，记录 ImageBase/ASLR/CFG 供筛选参考（不再作为拒绝条件）
+            # 重新读取 PE 头，检查动态基址并记录 ImageBase/ASLR/CFG 信息
             pe = pefile.PE(file_path, fast_load=True)
+            if not self.check_dynamic_base(pe):
+                print("  [X] Fixed base (DYNAMIC_BASE not set)")
+                pe.close()
+                return None
+            print("  [OK] Dynamic base (ASLR enabled)")
+            self.scan_stats["has_dynamic_base"] += 1
             dll_characteristics = pe.OPTIONAL_HEADER.DllCharacteristics
             image_base = pe.OPTIONAL_HEADER.ImageBase
             has_aslr = bool(dll_characteristics & 0x0040)
@@ -338,6 +345,7 @@ class PEScanner:
         print(f"  MT compiled files:            {self.scan_stats['has_mt_runtime']}")
         print(f"  Files with signature:         {self.scan_stats['has_signature']}")
         print(f"  Files with valid signature:   {self.scan_stats['signature_valid']}")
+        print(f"  Files with DYNAMIC_BASE:      {self.scan_stats['has_dynamic_base']}")
         print(f"  Files passed all checks:      {self.scan_stats['passed_all']}")
         print(f"  Errors encountered:           {self.scan_stats['errors']}")
         
@@ -374,7 +382,7 @@ def main():
     """主函数"""
     print("=" * 80)
     print("PE File Scanner")
-    print("Filters: 32-bit, MT compiled, Valid signature (ASLR/ImageBase unrestricted)")
+    print("Filters: 32-bit, MT compiled, Valid signature, DYNAMIC_BASE required (fixed base excluded)")
     print("=" * 80)
     
     # 获取要扫描的路径（盘符或目录）
