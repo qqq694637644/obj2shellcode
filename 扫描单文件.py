@@ -44,8 +44,10 @@ import pefile
 
 try:
     import psutil as _psutil
-except Exception:
+    _psutil_error = None
+except Exception as _exc:
     _psutil = None
+    _psutil_error = str(_exc)
 
 
 # ============================================================================
@@ -182,15 +184,26 @@ def _format_duration(seconds: float) -> str:
 class ScanMetrics:
     """线程安全的运行指标：实时速率、目录耗时、worker 忙碌率、队列与系统资源。"""
 
-    def __init__(self, pe_workers: int, sign_workers: int):
+    def __init__(self, enum_workers: int, pe_workers: int, sign_workers: int):
         self._lock = threading.Lock()
+        self.enum_workers = max(1, int(enum_workers))
         self.pe_workers = max(1, int(pe_workers))
         self.sign_workers = max(1, int(sign_workers))
 
         self.pe_busy_seconds = 0.0
         self.sign_busy_seconds = 0.0
+        self.enum_busy_seconds = 0.0
+        self.enum_running_current = 0
+        self.enum_running_peak = 0
+        self.enum_pending_current = 0
+        self.enum_pending_peak = 0
+        self.enum_scheduler_wait_seconds = 0.0
+        self.enum_prefetch_hits = 0
+        self.enum_prefetch_misses = 0
+
         self.directories_enumerated = 0
         self.directory_errors = 0
+        self.directory_error_details = deque(maxlen=20)
         self.dir_latency_samples = deque(maxlen=4096)
         self.queue_put_blocked = {"file": 0.0, "sign": 0.0, "result": 0.0}
 
@@ -209,6 +222,47 @@ class ScanMetrics:
         self.disk_write_mb_s = 0.0
         self.net_sent_mb_s = 0.0
         self.net_recv_mb_s = 0.0
+        self.system_status = {
+            "psutil": "ok" if _psutil is not None else (_psutil_error or "unavailable")
+        }
+
+    # -- 枚举并行度相关指标 --
+    def enum_running_start(self):
+        with self._lock:
+            self.enum_running_current += 1
+            if self.enum_running_current > self.enum_running_peak:
+                self.enum_running_peak = self.enum_running_current
+
+    def enum_running_finish(self, seconds: float):
+        with self._lock:
+            if self.enum_running_current > 0:
+                self.enum_running_current -= 1
+            if seconds > 0:
+                self.enum_busy_seconds += seconds
+
+    def enum_pending_started(self):
+        with self._lock:
+            self.enum_pending_current += 1
+            if self.enum_pending_current > self.enum_pending_peak:
+                self.enum_pending_peak = self.enum_pending_current
+
+    def enum_pending_consumed(self):
+        with self._lock:
+            if self.enum_pending_current > 0:
+                self.enum_pending_current -= 1
+
+    def record_enum_scheduler_wait(self, seconds: float):
+        if seconds <= 0:
+            return
+        with self._lock:
+            self.enum_scheduler_wait_seconds += seconds
+
+    def record_enum_prefetch(self, hit: bool):
+        with self._lock:
+            if hit:
+                self.enum_prefetch_hits += 1
+            else:
+                self.enum_prefetch_misses += 1
 
     def record_pe_busy(self, seconds: float):
         if seconds <= 0:
@@ -227,9 +281,13 @@ class ScanMetrics:
             self.directories_enumerated += 1
             self.dir_latency_samples.append(max(0.0, seconds))
 
-    def record_directory_error(self, message: str = ""):
+    def record_directory_error(self, path: str = "", message: str = ""):
         with self._lock:
             self.directory_errors += 1
+            self.directory_error_details.append({
+                "path": str(path or ""),
+                "error": str(message or ""),
+            })
 
     def record_queue_blocked(self, name: str, seconds: float):
         if seconds <= 0 or name not in self.queue_put_blocked:
@@ -240,38 +298,66 @@ class ScanMetrics:
     def _sample_system_locked(self, now: float):
         if self._psutil is None:
             return
+        status = {"psutil": "ok"}
+
         try:
             self.cpu_percent = float(self._psutil.cpu_percent(interval=None))
-            self.memory_percent = float(self._psutil.virtual_memory().percent)
-            disk = self._psutil.disk_io_counters()
-            net = self._psutil.net_io_counters()
-            if self._last_sys_time is not None and disk is not None and net is not None:
-                dt = now - self._last_sys_time
-                if dt > 0 and self._last_disk is not None and self._last_net is not None:
-                    self.disk_read_mb_s = max(
-                        0.0, (disk.read_bytes - self._last_disk.read_bytes) / dt / 1048576.0
-                    )
-                    self.disk_write_mb_s = max(
-                        0.0, (disk.write_bytes - self._last_disk.write_bytes) / dt / 1048576.0
-                    )
-                    self.net_sent_mb_s = max(
-                        0.0, (net.bytes_sent - self._last_net.bytes_sent) / dt / 1048576.0
-                    )
-                    self.net_recv_mb_s = max(
-                        0.0, (net.bytes_recv - self._last_net.bytes_recv) / dt / 1048576.0
-                    )
-            self._last_disk = disk
-            self._last_net = net
-            self._last_sys_time = now
-        except Exception:
-            # psutil 不可用或采样失败时自动降级，不影响扫描逻辑。
-            self._psutil = None
+            status["cpu"] = "ok"
+        except Exception as exc:
             self.cpu_percent = None
+            status["cpu"] = str(exc)
+
+        try:
+            self.memory_percent = float(self._psutil.virtual_memory().percent)
+            status["memory"] = "ok"
+        except Exception as exc:
             self.memory_percent = None
-            self.disk_read_mb_s = 0.0
-            self.disk_write_mb_s = 0.0
-            self.net_sent_mb_s = 0.0
-            self.net_recv_mb_s = 0.0
+            status["memory"] = str(exc)
+
+        disk = None
+        try:
+            disk = self._psutil.disk_io_counters()
+            status["disk"] = "ok" if disk is not None else "unavailable"
+        except Exception as exc:
+            status["disk"] = str(exc)
+
+        net = None
+        try:
+            net = self._psutil.net_io_counters()
+            status["net"] = "ok" if net is not None else "unavailable"
+        except Exception as exc:
+            status["net"] = str(exc)
+
+        dt = (now - self._last_sys_time) if self._last_sys_time is not None else 0.0
+        if dt > 0:
+            if disk is not None and self._last_disk is not None:
+                self.disk_read_mb_s = max(
+                    0.0, (disk.read_bytes - self._last_disk.read_bytes) / dt / 1048576.0
+                )
+                self.disk_write_mb_s = max(
+                    0.0, (disk.write_bytes - self._last_disk.write_bytes) / dt / 1048576.0
+                )
+            else:
+                self.disk_read_mb_s = 0.0
+                self.disk_write_mb_s = 0.0
+
+            if net is not None and self._last_net is not None:
+                self.net_sent_mb_s = max(
+                    0.0, (net.bytes_sent - self._last_net.bytes_sent) / dt / 1048576.0
+                )
+                self.net_recv_mb_s = max(
+                    0.0, (net.bytes_recv - self._last_net.bytes_recv) / dt / 1048576.0
+                )
+            else:
+                self.net_sent_mb_s = 0.0
+                self.net_recv_mb_s = 0.0
+
+        if disk is not None:
+            self._last_disk = disk
+        if net is not None:
+            self._last_net = net
+        self._last_sys_time = now
+        self.system_status = status
 
     def update_samples(self, now: float, discovered: int, completed: int,
                        queue_sizes: Dict[str, int]):
@@ -294,70 +380,120 @@ class ScanMetrics:
     def snapshot(self, now: float, discovered: int, completed: int,
                  elapsed: float) -> Dict:
         with self._lock:
-            if self._rate_samples:
-                target = now - 5.0
-                base = None
-                for sample in self._rate_samples:
-                    if sample[0] <= target:
-                        base = sample
-                    else:
-                        break
-                if base is None:
-                    base = self._rate_samples[0]
-                dt = max(1e-9, now - base[0])
-                discover_rate = max(0.0, (discovered - base[1]) / dt)
-                complete_rate = max(0.0, (completed - base[2]) / dt)
-            else:
-                discover_rate = 0.0
-                complete_rate = 0.0
+            rate_samples = list(self._rate_samples)
+            lat_samples = list(self.dir_latency_samples)
+            queue_len_sums = dict(self._queue_len_sums)
+            queue_len_samples = self._queue_len_samples
+            queue_put_blocked = dict(self.queue_put_blocked)
+            directories_enumerated = self.directories_enumerated
+            directory_errors = self.directory_errors
+            directory_error_details = list(self.directory_error_details)
+            pe_busy = self.pe_busy_seconds
+            sign_busy = self.sign_busy_seconds
+            enum_busy = self.enum_busy_seconds
+            enum_running_current = self.enum_running_current
+            enum_running_peak = self.enum_running_peak
+            enum_pending_current = self.enum_pending_current
+            enum_pending_peak = self.enum_pending_peak
+            enum_scheduler_wait = self.enum_scheduler_wait_seconds
+            enum_prefetch_hits = self.enum_prefetch_hits
+            enum_prefetch_misses = self.enum_prefetch_misses
+            cpu_percent = self.cpu_percent
+            memory_percent = self.memory_percent
+            disk_read = self.disk_read_mb_s
+            disk_write = self.disk_write_mb_s
+            net_sent = self.net_sent_mb_s
+            net_recv = self.net_recv_mb_s
+            system_status = dict(self.system_status)
 
-            lat_sorted = sorted(self.dir_latency_samples)
-            if lat_sorted:
-                n = len(lat_sorted)
-                avg_ms = sum(lat_sorted) / n * 1000.0
-                p95_ms = lat_sorted[max(0, math.ceil(0.95 * n) - 1)] * 1000.0
-            else:
-                avg_ms = 0.0
-                p95_ms = 0.0
+        # 排序与 P95 计算放在锁外，避免长时间持有指标锁。
+        if rate_samples:
+            target = now - 5.0
+            base = None
+            for sample in rate_samples:
+                if sample[0] <= target:
+                    base = sample
+                else:
+                    break
+            if base is None:
+                base = rate_samples[0]
+            dt = max(1e-9, now - base[0])
+            discover_rate = max(0.0, (discovered - base[1]) / dt)
+            complete_rate = max(0.0, (completed - base[2]) / dt)
+        else:
+            discover_rate = 0.0
+            complete_rate = 0.0
 
-            samples = max(1, self._queue_len_samples)
-            queue_avg = {
-                name: self._queue_len_sums[name] / samples
-                for name in ("file", "sign", "result")
-            }
-            elapsed = max(1e-9, elapsed)
-            pe_busy_pct = min(
-                100.0, self.pe_busy_seconds / (self.pe_workers * elapsed) * 100.0
-            )
-            sign_busy_pct = min(
-                100.0, self.sign_busy_seconds / (self.sign_workers * elapsed) * 100.0
-            )
-            return {
-                "discover_rate_5s": discover_rate,
-                "complete_rate_5s": complete_rate,
-                "directories_enumerated": self.directories_enumerated,
-                "directory_errors": self.directory_errors,
-                "dir_avg_ms": avg_ms,
-                "dir_p95_ms": p95_ms,
-                "pe_busy_pct": pe_busy_pct,
-                "sign_busy_pct": sign_busy_pct,
-                "queue_avg": queue_avg,
-                "queue_put_blocked": dict(self.queue_put_blocked),
-                "cpu_percent": self.cpu_percent,
-                "memory_percent": self.memory_percent,
-                "disk_read_mb_s": self.disk_read_mb_s,
-                "disk_write_mb_s": self.disk_write_mb_s,
-                "net_sent_mb_s": self.net_sent_mb_s,
-                "net_recv_mb_s": self.net_recv_mb_s,
-            }
+        lat_sorted = sorted(lat_samples)
+        if lat_sorted:
+            n = len(lat_sorted)
+            avg_ms = sum(lat_sorted) / n * 1000.0
+            p95_ms = lat_sorted[max(0, math.ceil(0.95 * n) - 1)] * 1000.0
+        else:
+            avg_ms = 0.0
+            p95_ms = 0.0
+
+        samples = max(1, queue_len_samples)
+        queue_avg = {
+            name: queue_len_sums[name] / samples
+            for name in ("file", "sign", "result")
+        }
+        elapsed = max(1e-9, elapsed)
+        pe_busy_pct = min(
+            100.0, pe_busy / (self.pe_workers * elapsed) * 100.0
+        )
+        sign_busy_pct = min(
+            100.0, sign_busy / (self.sign_workers * elapsed) * 100.0
+        )
+        enum_busy_pct = min(
+            100.0, enum_busy / (self.enum_workers * elapsed) * 100.0
+        )
+        prefetch_total = enum_prefetch_hits + enum_prefetch_misses
+        prefetch_hit_rate = (
+            (100.0 * enum_prefetch_hits / prefetch_total) if prefetch_total else 0.0
+        )
+        return {
+            "discover_rate_5s": discover_rate,
+            "complete_rate_5s": complete_rate,
+            "directories_enumerated": directories_enumerated,
+            "directory_errors": directory_errors,
+            "directory_error_details": directory_error_details,
+            "dir_avg_ms": avg_ms,
+            "dir_p95_ms": p95_ms,
+            "pe_busy_pct": pe_busy_pct,
+            "sign_busy_pct": sign_busy_pct,
+            "enum_busy_pct": enum_busy_pct,
+            "enum_running_current": enum_running_current,
+            "enum_running_peak": enum_running_peak,
+            "enum_pending_current": enum_pending_current,
+            "enum_pending_peak": enum_pending_peak,
+            "enum_completed_unconsumed_approx": max(
+                0, enum_pending_current - enum_running_current
+            ),
+            "enum_scheduler_wait_seconds": enum_scheduler_wait,
+            "enum_prefetch_hits": enum_prefetch_hits,
+            "enum_prefetch_misses": enum_prefetch_misses,
+            "enum_prefetch_hit_rate": prefetch_hit_rate,
+            "queue_avg": queue_avg,
+            "queue_put_blocked": queue_put_blocked,
+            "cpu_percent": cpu_percent,
+            "memory_percent": memory_percent,
+            "disk_read_mb_s": disk_read,
+            "disk_write_mb_s": disk_write,
+            "net_sent_mb_s": net_sent,
+            "net_recv_mb_s": net_recv,
+            "system_status": system_status,
+        }
 
 
-def _list_directory(path: str):
+def _list_directory(path: str, metrics: Optional["ScanMetrics"] = None):
     """
     线程池任务：只读取一个目录，不递归。
     返回 (path, [(dir_name, follow_flag), ...], [file_name, ...], 耗时秒, 错误)。
     目录/文件顺序与 os.scandir 一致，用于保持与 os.walk 相同的遍历顺序。
     """
+    if metrics is not None:
+        metrics.enum_running_start()
     t0 = time.perf_counter()
     dirs = []
     files = []
@@ -379,6 +515,9 @@ def _list_directory(path: str):
         return path, dirs, files, time.perf_counter() - t0, None
     except OSError as exc:
         return path, None, None, time.perf_counter() - t0, exc
+    finally:
+        if metrics is not None:
+            metrics.enum_running_finish(time.perf_counter() - t0)
 
 
 # ============================================================================
@@ -751,7 +890,7 @@ class PEScanner:
             "directories_enumerated": 0,
             "directory_errors": 0,
         }
-        self._metrics = ScanMetrics(self.workers, self.sign_workers)
+        self._metrics = ScanMetrics(self.enum_workers, self.workers, self.sign_workers)
         self._last_diag = 0.0
         self._latest_snapshot: Optional[Dict] = None
         self._stop_event = threading.Event()
@@ -814,8 +953,9 @@ class PEScanner:
 
     # ---------------------------- 生产者 ----------------------------
 
-    def _on_walk_error(self, exc):
-        self._metrics.record_directory_error(str(exc))
+    def _on_walk_error(self, exc, path: Optional[str] = None):
+        err_path = path or getattr(exc, "filename", None) or ""
+        self._metrics.record_directory_error(str(err_path), str(exc))
 
     def _walk_single(self, start_path: str):
         """单线程 os.walk，保持原始顺序；记录每个目录的读取耗时和错误数。"""
@@ -823,12 +963,19 @@ class PEScanner:
         while True:
             if self._stop_event.is_set():
                 return
+            self._metrics.enum_running_start()
             t0 = time.perf_counter()
             try:
                 root, dirs, files = next(walker)
             except StopIteration:
+                self._metrics.enum_running_finish(0.0)
                 break
-            self._metrics.record_directory(time.perf_counter() - t0)
+            except Exception:
+                self._metrics.enum_running_finish(time.perf_counter() - t0)
+                raise
+            elapsed = time.perf_counter() - t0
+            self._metrics.enum_running_finish(elapsed)
+            self._metrics.record_directory(elapsed)
             yield root, dirs, files
 
     def _walk_parallel(self, start_path: str):
@@ -848,11 +995,12 @@ class PEScanner:
             while not self._stop_event.is_set():
                 if sem.acquire(timeout=0.1):
                     try:
-                        fut = executor.submit(_list_directory, path)
+                        fut = executor.submit(_list_directory, path, self._metrics)
                     except Exception:
                         sem.release()
                         return None
                     fut.add_done_callback(lambda _f: sem.release())
+                    self._metrics.enum_pending_started()
                     return fut
             return None
 
@@ -864,17 +1012,30 @@ class PEScanner:
             stack.append((start_path, root_fut))
             while stack and not self._stop_event.is_set():
                 path, fut = stack.pop()
+                prefetched = fut is not None
                 if fut is None:
                     fut = submit(path)
                     if fut is None:
                         break
+                was_done = fut.done()
+                wait_start = time.perf_counter()
                 try:
                     got_path, dirs_with_follow, files, elapsed, err = fut.result()
                 except Exception as exc:
-                    self._on_walk_error(exc)
+                    all_elapsed = time.perf_counter() - wait_start
+                    if not was_done and all_elapsed > 0:
+                        self._metrics.record_enum_scheduler_wait(all_elapsed)
+                    self._metrics.record_enum_prefetch(prefetched and was_done)
+                    self._metrics.enum_pending_consumed()
+                    self._on_walk_error(exc, path)
                     continue
+                wait_elapsed = time.perf_counter() - wait_start
+                if not was_done and wait_elapsed > 0:
+                    self._metrics.record_enum_scheduler_wait(wait_elapsed)
+                self._metrics.record_enum_prefetch(prefetched and was_done)
+                self._metrics.enum_pending_consumed()
                 if err is not None:
-                    self._metrics.record_directory_error(str(err))
+                    self._metrics.record_directory_error(got_path, str(err))
                     continue
                 self._metrics.record_directory(elapsed)
 
@@ -890,12 +1051,15 @@ class PEScanner:
                     child = os.path.join(got_path, name)
                     if sem.acquire(blocking=False):
                         try:
-                            child_fut = executor.submit(_list_directory, child)
+                            child_fut = executor.submit(
+                                _list_directory, child, self._metrics
+                            )
                         except Exception:
                             sem.release()
                             child_nodes.append((child, None))
                             continue
                         child_fut.add_done_callback(lambda _f: sem.release())
+                        self._metrics.enum_pending_started()
                         child_nodes.append((child, child_fut))
                     else:
                         child_nodes.append((child, None))
@@ -1268,24 +1432,42 @@ class PEScanner:
     def _format_diagnostics(self, snap: Dict) -> str:
         qavg = snap["queue_avg"]
         qblock = snap["queue_put_blocked"]
-        if snap["cpu_percent"] is None:
-            sys_text = "CPU=n/a 内存=n/a 磁盘=n/a 网络=n/a"
+        status = snap.get("system_status", {})
+        if status.get("psutil") != "ok":
+            sys_text = "系统指标不可用(psutil: %s)" % status.get("psutil", "unknown")
         else:
-            sys_text = (
-                "CPU=%.0f%% 内存=%.0f%% 磁盘读=%.2fMB/s 磁盘写=%.2fMB/s "
-                "网络收=%.2fMB/s 网络发=%.2fMB/s"
-                % (
-                    snap["cpu_percent"], snap["memory_percent"],
-                    snap["disk_read_mb_s"], snap["disk_write_mb_s"],
-                    snap["net_recv_mb_s"], snap["net_sent_mb_s"],
+            cpu = "%.0f%%" % snap["cpu_percent"] if snap["cpu_percent"] is not None else "n/a"
+            mem = "%.0f%%" % snap["memory_percent"] if snap["memory_percent"] is not None else "n/a"
+            if status.get("disk") == "ok":
+                disk = "%.2fMB/s读 %.2fMB/s写" % (
+                    snap["disk_read_mb_s"], snap["disk_write_mb_s"]
                 )
-            )
+            else:
+                disk = "n/a"
+            if status.get("net") == "ok":
+                net = "%.2fMB/s收 %.2fMB/s发" % (
+                    snap["net_recv_mb_s"], snap["net_sent_mb_s"]
+                )
+            else:
+                net = "n/a"
+            sys_text = "CPU=%s 内存=%s 磁盘=%s 网络=%s" % (cpu, mem, disk, net)
+
+        prefetch_total = snap["enum_prefetch_hits"] + snap["enum_prefetch_misses"]
         return (
-            "[指标] 目录枚举=%d 目录错误=%d 目录耗时 avg=%.1fms P95=%.1fms | "
-            "PE忙=%.0f%% 签名忙=%.0f%% | 队列均值 文件=%.1f 签名=%.1f 结果=%.1f | "
-            "队列阻塞 文件=%.2fs 签名=%.2fs 结果=%.2fs | %s"
+            "[指标] 目录枚举=%d 目录错误=%d 枚举忙(累计)=%.0f%% 枚举运行=%d(峰值%d) "
+            "待消费=%d(峰值%d) 完成未消费≈%d 调度等待(累计)=%.2fs 预取命中=%.1f%%(%d/%d) | "
+            "目录耗时(最近4096) avg=%.1fms P95=%.1fms | "
+            "PE忙(累计)=%.0f%% 签名忙(累计)=%.0f%% | "
+            "队列均值(累计) 文件=%.1f 签名=%.1f 结果=%.1f | "
+            "队列阻塞(累计) 文件=%.2fs 签名=%.2fs 结果=%.2fs | %s"
             % (
                 snap["directories_enumerated"], snap["directory_errors"],
+                snap["enum_busy_pct"], snap["enum_running_current"],
+                snap["enum_running_peak"], snap["enum_pending_current"],
+                snap["enum_pending_peak"], snap["enum_completed_unconsumed_approx"],
+                snap["enum_scheduler_wait_seconds"],
+                snap["enum_prefetch_hit_rate"], snap["enum_prefetch_hits"],
+                prefetch_total,
                 snap["dir_avg_ms"], snap["dir_p95_ms"],
                 snap["pe_busy_pct"], snap["sign_busy_pct"],
                 qavg["file"], qavg["sign"], qavg["result"],
@@ -1296,6 +1478,14 @@ class PEScanner:
 
     def _maybe_update_progress(self, force: bool = False, final: bool = False):
         now = time.monotonic()
+        is_tty = getattr(sys.stdout, "isatty", lambda: False)()
+        progress_interval = 0.25 if is_tty else 2.0
+        diag_interval = 5.0
+        need_progress = force or final or (now - self._last_progress) >= progress_interval
+        need_diag = force or final or (now - self._last_diag) >= diag_interval
+        if not (need_progress or need_diag):
+            return
+
         with self._state_lock:
             discovered = self._discovered_count
             completed = self._completed_count
@@ -1305,26 +1495,22 @@ class PEScanner:
         snap = self._metrics.snapshot(now, discovered, completed, elapsed)
         self._latest_snapshot = snap
 
-        is_tty = getattr(sys.stdout, "isatty", lambda: False)()
-        interval = 0.25 if is_tty else 2.0
-        if not force and (now - self._last_progress) < interval:
-            return
-        self._last_progress = now
-        text = self._format_progress(snap)
-
-        if is_tty:
-            width = max(len(text), self._progress_width)
-            sys.stdout.write("\r" + text + " " * (width - len(text)))
-            if final:
-                sys.stdout.write("\n")
-            sys.stdout.flush()
-            self._progress_active = not final
-            self._progress_width = len(text)
-        else:
-            print(text, flush=True)
+        if need_progress:
+            self._last_progress = now
+            text = self._format_progress(snap)
+            if is_tty:
+                width = max(len(text), self._progress_width)
+                sys.stdout.write("\r" + text + " " * (width - len(text)))
+                if final:
+                    sys.stdout.write("\n")
+                sys.stdout.flush()
+                self._progress_active = not final
+                self._progress_width = len(text)
+            else:
+                print(text, flush=True)
 
         # 每 5 秒输出一行详细诊断指标；最终结算时强制输出。
-        if final or (now - self._last_diag) >= 5.0:
+        if need_diag:
             self._last_diag = now
             diag = self._format_diagnostics(snap)
             if is_tty and self._progress_active:
@@ -1456,36 +1642,94 @@ class PEScanner:
             qavg = snap["queue_avg"]
             qblock = snap["queue_put_blocked"]
             print("\nRuntime diagnostics:")
-            print(f"  Directory latency avg/P95:    {snap['dir_avg_ms']:.2f} ms / {snap['dir_p95_ms']:.2f} ms")
-            print(f"  PE worker busy (avg):         {snap['pe_busy_pct']:.1f}%")
-            print(f"  Signature worker busy (avg):  {snap['sign_busy_pct']:.1f}%")
             print(
-                "  Queue avg (file/sign/result): %.1f / %.1f / %.1f"
+                "  Directory latency last-4096 avg/P95: %.2f ms / %.2f ms"
+                % (snap["dir_avg_ms"], snap["dir_p95_ms"])
+            )
+            print(
+                "  Enum worker busy (cumulative):      %.1f%%"
+                % snap["enum_busy_pct"]
+            )
+            print(
+                "  Enum running current/peak:          %d / %d"
+                % (snap["enum_running_current"], snap["enum_running_peak"])
+            )
+            print(
+                "  Enum pending current/peak:          %d / %d"
+                % (snap["enum_pending_current"], snap["enum_pending_peak"])
+            )
+            print(
+                "  Enum completed-unconsumed approx:   %d"
+                % snap["enum_completed_unconsumed_approx"]
+            )
+            print(
+                "  Enum scheduler wait (cumulative):   %.2f s"
+                % snap["enum_scheduler_wait_seconds"]
+            )
+            prefetch_total = snap["enum_prefetch_hits"] + snap["enum_prefetch_misses"]
+            print(
+                "  Enum prefetch hits/misses/rate:     %d / %d / %.1f%%"
+                % (
+                    snap["enum_prefetch_hits"], snap["enum_prefetch_misses"],
+                    snap["enum_prefetch_hit_rate"],
+                )
+            )
+            if prefetch_total == 0:
+                print("  (prefetch counters are used only with --enum-workers > 1)")
+            print(
+                "  PE worker busy (cumulative):        %.1f%%"
+                % snap["pe_busy_pct"]
+            )
+            print(
+                "  Signature worker busy (cumulative): %.1f%%"
+                % snap["sign_busy_pct"]
+            )
+            print(
+                "  Queue avg (cumulative) file/sign/result: %.1f / %.1f / %.1f"
                 % (qavg["file"], qavg["sign"], qavg["result"])
             )
             print(
-                "  Queue blocked sec (file/sign/result): %.2f / %.2f / %.2f"
+                "  Queue blocked sec (cumulative) file/sign/result: %.2f / %.2f / %.2f"
                 % (qblock["file"], qblock["sign"], qblock["result"])
             )
             print(
-                "  Last-5s (discover/complete):  %.1f/s / %.1f/s"
+                "  Last-5s discover/complete rate:     %.1f/s / %.1f/s"
                 % (snap["discover_rate_5s"], snap["complete_rate_5s"])
             )
-            if snap["cpu_percent"] is None:
-                print("  System metrics:               n/a (psutil unavailable)")
+            status = snap.get("system_status", {})
+            if status.get("psutil") != "ok":
+                print(
+                    "  System metrics:                     n/a (psutil: %s)"
+                    % status.get("psutil", "unknown")
+                )
             else:
-                print(
-                    "  CPU/MEM:                      %.0f%% / %.0f%%"
-                    % (snap["cpu_percent"], snap["memory_percent"])
-                )
-                print(
-                    "  Disk read/write:              %.2f / %.2f MB/s"
-                    % (snap["disk_read_mb_s"], snap["disk_write_mb_s"])
-                )
-                print(
-                    "  Network recv/send:            %.2f / %.2f MB/s"
-                    % (snap["net_recv_mb_s"], snap["net_sent_mb_s"])
-                )
+                if snap["cpu_percent"] is None:
+                    print("  CPU:                                n/a (%s)" % status.get("cpu", "unknown"))
+                else:
+                    print("  CPU:                                %.1f%%" % snap["cpu_percent"])
+                if snap["memory_percent"] is None:
+                    print("  Memory:                             n/a (%s)" % status.get("memory", "unknown"))
+                else:
+                    print("  Memory:                             %.1f%%" % snap["memory_percent"])
+                if status.get("disk") != "ok":
+                    print("  Disk read/write:                    n/a (%s)" % status.get("disk", "unknown"))
+                else:
+                    print(
+                        "  Disk read/write:                    %.2f / %.2f MB/s"
+                        % (snap["disk_read_mb_s"], snap["disk_write_mb_s"])
+                    )
+                if status.get("net") != "ok":
+                    print("  Network recv/send:                  n/a (%s)" % status.get("net", "unknown"))
+                else:
+                    print(
+                        "  Network recv/send:                  %.2f / %.2f MB/s"
+                        % (snap["net_recv_mb_s"], snap["net_sent_mb_s"])
+                    )
+            details = snap.get("directory_error_details", [])
+            if details:
+                print("  Recent directory errors:")
+                for item in details[-10:]:
+                    print("    - %s: %s" % (item.get("path", ""), item.get("error", "")))
 
         if self.matched_files:
             print(f"\n[+] Found {len(self.matched_files)} matching files:")
