@@ -136,20 +136,9 @@ SC_EXPORT void WINAPI export_InitEnv(PSCENV pEnv)
 	HMODULE hKernel32 = GetKernel32Base();
 	pEnv->m_pfnLoadLibraryA = (PFN_LoadLibraryA)export_FindHash(hKernel32, 0x30aa4dd);//pEnv->m_pfnGetProcAddress(hKernel32, sz_LoadLibraryA);
 	pEnv->m_pfnVirtualAlloc = (PFN_VirtualAlloc)export_FindHash(hKernel32, 0x3283c47);//pEnv->m_pfnGetProcAddress(hKernel32, sz_VirtualAlloc);
-	pEnv->m_pfnCreateFileA = (PFN_CreateFileA)export_FindHash(hKernel32, 0xfd0820);
-	pEnv->m_pfnLockFileEx = (PFN_LockFileEx)export_FindHash(hKernel32, 0x56a387);
-	pEnv->m_pfnUnlockFileEx = (PFN_UnlockFileEx)export_FindHash(hKernel32, 0x32726c4);
-	pEnv->m_pfnCloseHandle = (PFN_CloseHandle)export_FindHash(hKernel32, 0xfc97a3);
-	pEnv->m_pfnDeleteFileA = (PFN_DeleteFileA)export_FindHash(hKernel32, 0xfadcd5);
-	pEnv->m_pfnCreateFileA = (PFN_CreateFileA)export_FindHash(hKernel32, 0xfd0820);
-	pEnv->m_pfnCreateToolhelp32Snapshot = (PFN_CreateToolhelp32Snapshot)export_FindHash(hKernel32, 0x2571ab35);
-	pEnv->m_pfnProcess32First = (PFN_Process32First)export_FindHash(hKernel32, 0x1c06878b);
-	pEnv->m_pfnProcess32Next = (PFN_Process32Next)export_FindHash(hKernel32, 0x9578324);
 	pEnv->m_pGetTickCount = (PFN_GetTickCount)export_FindHash(hKernel32, 0x2f91b21);// pEnv->m_pfnGetProcAddress(hKernel32, sz_GetTickCount);
 	pEnv->m_pfnWaitForSingleObject = (PFN_WaitForSingleObject)export_FindHash(hKernel32, 0xaf757dae);
 	pEnv->m_pfnGetCurrentThread = (PFN_GetCurrentThread)export_FindHash(hKernel32, 0xf07b18ee);
-	pEnv->m_pfnGetUserDefaultUILanguage = (PFN_GetUserDefaultUILanguage)export_FindHash(hKernel32, 0xca48efe5);
-	pEnv->m_pfnCreateProcessA = (PFN_CreateProcessA)export_FindHash(hKernel32, 0x1ab05617);
 	//pEnv->m_pfnWow64DisableWow64FsRedirection = (PFN_Wow64DisableWow64FsRedirection)export_FindHash(hKernel32, 0xe8235c46);
 	//CreateMutexA : 0x2f7248f
 	//GetLastError : 0x2f840b5
@@ -163,11 +152,6 @@ SC_EXPORT void WINAPI export_InitEnv(PSCENV pEnv)
 	pEnv->m_pfnMessageBoxA = (PFN_MessageBoxA)export_FindHash(hUser32, 0x103f598);//pEnv->m_pfnGetProcAddress(hUser32, sz_MessageBoxA);
 	pEnv->m_pGetLastInputInfo = (PFN_GetLastInputInfo)export_FindHash(hUser32, 0xf08ccb71);//pEnv->m_pfnGetProcAddress(hUser32, sz_GetLastInputInfo);
 
-	char sz_ntdll[] = { 'n','t','d','l','l','.','d','l','l','\0' };
-	HMODULE hntdll = pEnv->m_pfnLoadLibraryA(sz_ntdll);
-	pEnv->m_pfn_stricmp = (PFN__stricmp)export_FindHash(hntdll, 0xa63d8);
-	pEnv->m_pfnmemset = (PFN_memset)export_FindHash(hntdll, 0x12f86);
-
 	char sz_ws2_32[] = { 'W','s','2','_','3','2','.','d','l','l','\0' };
 	// 加载 ws2_32.dll 动态库
 	HMODULE myWS2_32 = pEnv->m_pfnLoadLibraryA(sz_ws2_32);
@@ -176,8 +160,6 @@ SC_EXPORT void WINAPI export_InitEnv(PSCENV pEnv)
 	pEnv->m_pfnHtons = (PFN_htons)export_FindHash(myWS2_32, 0x6517);//pEnv->m_pfnGetProcAddress(myWS2_32, sz_htons);
 	//pEnv->m_pfnInetPton = (PFN_inet_pton)export_FindHash(myWS2_32, 0x1fd729);//pEnv->m_pfnGetProcAddress(myWS2_32, sz_inet_pton);
 	pEnv->m_pfnConnect = (PFN_connect)export_FindHash(myWS2_32, 0x37ba1);//pEnv->m_pfnGetProcAddress(myWS2_32, sz_connect);
-	pEnv->m_pfnClosesocket = (PFN_closesocket)export_FindHash(myWS2_32, 0x1199912);//pEnv->m_pfnGetProcAddress(myWS2_32, sz_closesocket);
-	pEnv->m_pfnWSACleanup = (PFN_WSACleanup)export_FindHash(myWS2_32, 0x55b1cc);//pEnv->m_pfnGetProcAddress(myWS2_32, sz_WSACleanup);
 	pEnv->m_pfnRecv = (PFN_recv)export_FindHash(myWS2_32, 0x21f7);//pEnv->m_pfnGetProcAddress(myWS2_32, sz_recv);
 
 }
