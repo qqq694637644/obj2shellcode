@@ -1,0 +1,116 @@
+{
+    "exports": {
+        "export_InitEnv": 0
+    },
+    "rel32_imports": [
+        {
+            "offset": 54,
+            "symbol": "export_FindHash"
+        },
+        {
+            "offset": 68,
+            "symbol": "export_FindHash"
+        },
+        {
+            "offset": 83,
+            "symbol": "export_FindHash"
+        },
+        {
+            "offset": 97,
+            "symbol": "export_FindHash"
+        },
+        {
+            "offset": 111,
+            "symbol": "export_FindHash"
+        },
+        {
+            "offset": 125,
+            "symbol": "export_FindHash"
+        },
+        {
+            "offset": 139,
+            "symbol": "export_FindHash"
+        },
+        {
+            "offset": 149,
+            "symbol": "export_FindHash"
+        },
+        {
+            "offset": 163,
+            "symbol": "export_FindHash"
+        },
+        {
+            "offset": 177,
+            "symbol": "export_FindHash"
+        },
+        {
+            "offset": 191,
+            "symbol": "export_FindHash"
+        },
+        {
+            "offset": 205,
+            "symbol": "export_FindHash"
+        },
+        {
+            "offset": 219,
+            "symbol": "export_FindHash"
+        },
+        {
+            "offset": 233,
+            "symbol": "export_FindHash"
+        },
+        {
+            "offset": 247,
+            "symbol": "export_FindHash"
+        },
+        {
+            "offset": 261,
+            "symbol": "export_FindHash"
+        },
+        {
+            "offset": 304,
+            "symbol": "export_FindHash"
+        },
+        {
+            "offset": 317,
+            "symbol": "export_FindHash"
+        },
+        {
+            "offset": 362,
+            "symbol": "export_FindHash"
+        },
+        {
+            "offset": 376,
+            "symbol": "export_FindHash"
+        },
+        {
+            "offset": 424,
+            "symbol": "export_FindHash"
+        },
+        {
+            "offset": 438,
+            "symbol": "export_FindHash"
+        },
+        {
+            "offset": 452,
+            "symbol": "export_FindHash"
+        },
+        {
+            "offset": 466,
+            "symbol": "export_FindHash"
+        },
+        {
+            "offset": 480,
+            "symbol": "export_FindHash"
+        },
+        {
+            "offset": 494,
+            "symbol": "export_FindHash"
+        },
+        {
+            "offset": 508,
+            "symbol": "export_FindHash"
+        }
+    ],
+    "relocations": []
+}
