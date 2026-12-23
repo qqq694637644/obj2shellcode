@@ -1,4 +1,4 @@
-﻿#include "lib.h"
+#include "lib.h"
 #include <string>
 #include <iostream>
 #include <iomanip> 
@@ -9,9 +9,6 @@
 
 using json = nlohmann::json;
 using namespace weaponslib2;
-
-constexpr char out_bin_name[] = { "shellcode-payload.bin" };
-constexpr char out_hpp_name[] = { "payload" };
 
 //#define 重定位加在末尾
 // 修改: section_mapped_info 结构体增加 is_code 字段
@@ -30,7 +27,43 @@ struct RelocToFix {
     uint32_t location_base_in_vec; // 进行相对寻址计算的基地址在其 vector 中的偏移
     std::string target_sym_name;   // 重定位目标符号的名称
     uint16_t type;                 // 重定位类型 (例如 IMAGE_REL_I386_REL32)
+    bool external = false;         // true: 跨模块符号，由外部链接器按 RVA 回填 REL32
 };
+
+// 与 JSON 导出名保持一致的符号名规整规则：去掉前导 '_' 与 stdcall 的 @N 后缀。
+static std::string normalize_symbol_name(std::string name) {
+    if (!name.empty() && name.front() == '_') {
+        name.erase(name.begin());
+    }
+    size_t at_pos = name.find('@');
+    if (at_pos != std::string::npos) {
+        name.erase(at_pos);
+    }
+    return name;
+}
+
+// 在当前 lib 的所有 obj 中寻找符号定义。
+static bool find_symbol_definition(std::vector<lib>& libs, const std::string& name,
+    PIMAGE_SYMBOL* out_sym, obj** out_obj) {
+    for (auto& lib : libs) {
+        for (auto& obj_iter : lib.objs()) {
+            bool found = false;
+            obj_iter.walkSymbols([&](IMAGE_SYMBOL& Sym) {
+                if (found) return;
+                if (name == obj_iter.getSymbolNameByImageSymble(Sym)) {
+                    if (Sym.SectionNumber > IMAGE_SYM_UNDEFINED ||
+                        (Sym.StorageClass == IMAGE_SYM_CLASS_EXTERNAL && Sym.Value > 0)) {
+                        *out_sym = &Sym;
+                        *out_obj = &obj_iter;
+                        found = true;
+                    }
+                }
+            });
+            if (found) return true;
+        }
+    }
+    return false;
+}
 
 
 // 修改: 函数签名更新以支持新的分离式布局和延迟修补
@@ -49,14 +82,28 @@ void print_shellcode_hpp_file(std::string                                       
     std::unordered_map<std::string, std::tuple<PIMAGE_SYMBOL, weaponslib2::obj*>>& export_syms);
 
 
-int main()
+int main(int argc, char** argv)
 {
-    // 读取lib
+    // 读取lib： argv[1] 为 lib 路径，argv[2] 为输出基名（生成 <基名>.bin / <基名>.json）
 #ifdef _WIN64
-    lib liber("payload_Release_x64.lib");
+    std::string lib_path = "payload_Release_x64.lib";
 #else
-    lib liber("payload_Release_Win32.lib");
+    std::string lib_path = "payload_Release_Win32.lib";
 #endif // _WIN64
+    if (argc > 1) {
+        lib_path = argv[1];
+    }
+
+    std::string out_bin_name = "shellcode-payload.bin";
+    std::string out_json_name = "shellcode_info.json";
+    std::string out_hpp_name = "payload";
+    if (argc > 2) {
+        out_bin_name = std::string(argv[2]) + ".bin";
+        out_json_name = std::string(argv[2]) + ".json";
+        out_hpp_name = argv[2];
+    }
+
+    lib liber(lib_path);
 
     if (!liber.isLib())
     {
@@ -175,6 +222,9 @@ int main()
 		};
 
 	for (const auto& reloc : relocs_to_fix) {
+		if (reloc.external) {
+			continue;
+		}
 		uint32_t target_addr = get_final_address(reloc.target_sym_name);
 
 		// 根据重定位项所在的节，选择正确的 vector
@@ -262,16 +312,7 @@ int main()
     json exports_obj = json::object();
     for (const auto& iter : export_syms) {
         if (final_sym_mapped.count(iter.first)) {
-            std::string exp = iter.first;
-            if (exp.front() == '_') {
-                exp.erase(exp.begin());
-            }
-            // Encontra a posição do '@'
-            size_t at_pos = exp.find('@');
-            if (at_pos != std::string::npos) {
-                // Apaga tudo a partir da posição do '@'
-                exp.erase(at_pos);
-            }
+            std::string exp = normalize_symbol_name(iter.first);
             exports_obj[exp] = final_sym_mapped.at(iter.first);
         }
     }
@@ -284,6 +325,20 @@ int main()
     else {
         output_json["relocations"] = json::array();
     }
+
+    // 跨模块 REL32 引用：生成阶段不解析，由导入脚本按各段最终 RVA 回填位移。
+    json rel32_imports = json::array();
+    for (const auto& reloc : relocs_to_fix) {
+        if (!reloc.external) {
+            continue;
+        }
+        uint32_t final_patch_offset = reloc.is_code_section ? reloc.patch_offset_in_vec : final_code_size + reloc.patch_offset_in_vec;
+        rel32_imports.push_back({
+            { "offset", final_patch_offset },
+            { "symbol", normalize_symbol_name(reloc.target_sym_name) }
+        });
+    }
+    output_json["rel32_imports"] = rel32_imports;
 
 #ifndef _WIN64
 #ifdef 重定位加在末尾
@@ -329,13 +384,13 @@ int main()
 #endif // 重定位加在末尾
 #endif
     try {
-        std::ofstream json_file("shellcode_info.json");
+        std::ofstream json_file(out_json_name);
         if (json_file.is_open()) {
             json_file << std::setw(4) << output_json << std::endl;
-            SUC("Successfully generated shellcode_info.json");
+            SUC("Successfully generated %s", out_json_name.c_str());
         }
         else {
-            ERO("Failed to open shellcode_info.json for writing.");
+            ERO("Failed to open %s for writing.", out_json_name.c_str());
         }
     }
     catch (const std::exception& e) {
@@ -351,8 +406,6 @@ int main()
     print_shellcode_hpp_file(out_hpp_name, final_sym_mapped, combined, export_syms);
     INF("[ size ] for %X", combined.size());
     SUC("shellcode generator success!");
-
-    system("pause");
     return 0;
 }
 
@@ -404,8 +457,38 @@ void recursive_lookup_relocations(std::vector<lib>& libs,
                 auto& reloc_symbol = pObj->symbols()[reloca.SymbolTableIndex];
                 std::string reloc_name = pObj->getSymbolNameByImageSymble(reloc_symbol);
 
-                // 递归处理目标符号
-                recursive_lookup_relocations(libs, { &reloc_symbol, pObj }, section_mapped, sym_mapped, code_bytes, data_bytes, relocs_to_fix);
+                bool resolved = false;
+                PIMAGE_SYMBOL resolved_sym = nullptr;
+                obj* resolved_obj = nullptr;
+                bool external_rel32 = false;
+
+                if (reloc_symbol.SectionNumber > IMAGE_SYM_UNDEFINED ||
+                    (reloc_symbol.StorageClass == IMAGE_SYM_CLASS_EXTERNAL && reloc_symbol.Value > 0)) {
+                    resolved = true;
+                    resolved_sym = &reloc_symbol;
+                    resolved_obj = pObj;
+                }
+                else {
+                    resolved = find_symbol_definition(libs, reloc_name, &resolved_sym, &resolved_obj);
+                }
+
+                if (!resolved) {
+#ifndef _WIN64
+                    if (reloca.Type == IMAGE_REL_I386_REL32) {
+                        // 跨模块调用：本模块先不解析，交由导入脚本按最终 RVA 回填位移。
+                        external_rel32 = true;
+                    }
+                    else
+#endif
+                    {
+                        ERO("Unresolved symbols \"%s\" ", reloc_name.c_str());
+                        throw std::exception("Unresolved symbols");
+                    }
+                }
+                else {
+                    // 递归处理目标符号
+                    recursive_lookup_relocations(libs, { resolved_sym, resolved_obj }, section_mapped, sym_mapped, code_bytes, data_bytes, relocs_to_fix);
+                }
 
                 // 记录重定位信息以供后续修补
                 RelocToFix rtf;
@@ -414,6 +497,7 @@ void recursive_lookup_relocations(std::vector<lib>& libs,
                 rtf.location_base_in_vec = oldSize + reloca.VirtualAddress; // 用于 REL32 计算的基址
                 rtf.target_sym_name = reloc_name;
                 rtf.type = reloca.Type;
+                rtf.external = external_rel32;
                 relocs_to_fix.push_back(rtf);
             }
         }
