@@ -444,6 +444,8 @@ class AutomationApp:
         self.btn_select.config(state='normal')
         self.btn_stop.config(state='disabled', text="停止")
         self.worker_thread = None
+        # 批次结束后清空待处理文件列表（成功、取消、失败都视为本次处理已结束）
+        self.file_listbox.delete(0, tk.END)
 
         if success:
             details = "\n".join(outputs)
