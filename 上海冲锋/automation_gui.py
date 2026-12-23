@@ -354,6 +354,16 @@ class AutomationApp:
         self.log_async(f"[*] {script_name} 结束，返回码: {proc.returncode}")
         return proc.returncode, collected
 
+    def format_script_failure(self, script_name, returncode, lines, max_lines=80):
+        """把子脚本输出尾部附加到异常信息，确保日志区能看到失败原因。"""
+        tail = "\n".join(lines[-max_lines:]).strip() if lines else ""
+        if not tail:
+            tail = "(子脚本没有输出)"
+        return (
+            f"{script_name} 执行失败，返回码: {returncode}\n"
+            f"----- 子脚本输出尾部 -----\n{tail}"
+        )
+
     def replace_icon(self, final_path):
         if self.cancel_event.is_set():
             raise Cancelled()
@@ -395,11 +405,13 @@ class AutomationApp:
 
                 if self.cancel_event.is_set():
                     raise Cancelled()
-                code, _ = self.run_script(SCRIPT_1)
+                code, lines1 = self.run_script(SCRIPT_1)
                 if self.cancel_event.is_set():
                     raise Cancelled()
                 if code != 0:
-                    raise RuntimeError(f"{SCRIPT_1} 执行失败，返回码: {code}")
+                    raise RuntimeError(
+                        self.format_script_failure(SCRIPT_1, code, lines1)
+                    )
 
                 if self.cancel_event.is_set():
                     raise Cancelled()
@@ -407,7 +419,9 @@ class AutomationApp:
                 if self.cancel_event.is_set():
                     raise Cancelled()
                 if code != 0:
-                    raise RuntimeError(f"{SCRIPT_2} 执行失败，返回码: {code}")
+                    raise RuntimeError(
+                        self.format_script_failure(SCRIPT_2, code, lines)
+                    )
 
                 final_path = None
                 for line in lines:
@@ -415,7 +429,13 @@ class AutomationApp:
                     if stripped.startswith("[FINAL_OUTPUT]"):
                         final_path = stripped[len("[FINAL_OUTPUT]"):].strip()
                 if not final_path:
-                    raise RuntimeError("Step 2 返回成功，但没有输出 [FINAL_OUTPUT] 路径")
+                    tail = "\n".join(lines[-40:]).strip() if lines else ""
+                    if not tail:
+                        tail = "(子脚本没有输出)"
+                    raise RuntimeError(
+                        "Step 2 返回成功，但没有输出 [FINAL_OUTPUT] 路径\n"
+                        "----- 子脚本输出尾部 -----\n" + tail
+                    )
                 if not os.path.isfile(final_path):
                     raise RuntimeError(f"最终产物不存在: {final_path}")
                 self.log_async(f"[*] 最终产物: {final_path}")
@@ -434,8 +454,11 @@ class AutomationApp:
             failure = "用户已取消任务"
             self.log_async("[!] 任务已取消，批次停止。")
         except Exception as e:
-            failure = str(e)
+            import traceback
+
+            failure = f"{type(e).__name__}: {e}"
             self.log_async(f"[!] 批次失败并停止: {failure}")
+            self.log_async(traceback.format_exc().rstrip())
         finally:
             self.log_queue.put(("finished", (failure is None, canceled, outputs, failure)))
 
